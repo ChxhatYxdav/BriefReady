@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>BriefReady — Paste Request</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..700;1,400..700&amp;family=Manrope:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "error-container": "#fce4e0",
+            "surface-bright": "#faf5ee",
+            "on-tertiary": "#ffffff",
+            "outline": "#9a9088",
+            "error": "#c0392b",
+            "background": "#faf5ee",
+            "tertiary-fixed-dim": "#e8a0a0",
+            "on-secondary-container": "#605850",
+            "surface-variant": "#ece6dc",
+            "tertiary-container": "#d47070",
+            "surface-container-low": "#f6f0e8",
+            "on-surface": "#3a302a",
+            "on-background": "#3a302a",
+            "on-primary-container": "#fbe8d8",
+            "on-error-container": "#7a1a10",
+            "on-secondary-fixed": "#2a2420",
+            "surface-container": "#f2ece4",
+            "inverse-primary": "#f0a878",
+            "secondary": "#78706a",
+            "on-secondary": "#ffffff",
+            "on-primary-fixed-variant": "#8a4518",
+            "surface-container-highest": "#e6e0d6",
+            "secondary-fixed-dim": "#cec6be",
+            "tertiary-fixed": "#fce0e0",
+            "surface-container-lowest": "#ffffff",
+            "primary-container": "#e08850",
+            "surface-tint": "#c2652a",
+            "on-surface-variant": "#605850",
+            "on-tertiary-fixed": "#2e1515",
+            "on-error": "#ffffff",
+            "surface-dim": "#dcd6cc",
+            "on-secondary-fixed-variant": "#504840",
+            "on-primary-fixed": "#401a08",
+            "primary-fixed": "#fbe8d8",
+            "tertiary": "#8c3c3c",
+            "surface-container-high": "#ece6dc",
+            "surface": "#faf5ee",
+            "inverse-on-surface": "#faf5ee",
+            "secondary-container": "#eae2da",
+            "primary": "#c2652a",
+            "on-primary": "#ffffff",
+            "inverse-surface": "#3a302a",
+            "outline-variant": "#d8d0c8",
+            "on-tertiary-container": "#3a2020",
+            "primary-fixed-dim": "#f0a878",
+            "secondary-fixed": "#eae2da",
+            "on-tertiary-fixed-variant": "#6e3030"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "EB Garamond"
+            ],
+            "display": [
+              "EB Garamond"
+            ],
+            "body": [
+              "Manrope"
+            ],
+            "label": [
+              "Manrope"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    .sahara-card-shadow {
+      box-shadow: 0 2px 16px rgba(58, 48, 42, 0.04);
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body antialiased min-h-screen flex flex-col">
+<!-- TopNavBar -->
+<header class="docked full-width top-0 sticky z-30 border-b border-outline-variant/60 dark:border-outline/40 bg-surface dark:bg-inverse-surface transition-all duration-200 ease-out">
+<div class="flex justify-between items-center max-w-7xl mx-auto px-8 py-4 w-full">
+<a class="font-headline text-2xl font-bold tracking-tight text-on-surface dark:text-inverse-on-surface" href="#">
+        BriefReady
+      </a>
+<nav aria-label="Primary Navigation" class="flex items-center gap-8 text-sm">
+<a class="border-b-2 border-primary text-primary dark:border-inverse-primary dark:text-inverse-primary font-semibold pb-1 hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#">Request</a>
+<a class="text-on-surface-variant dark:text-surface-variant pb-1 hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#">Review</a>
+<a class="text-on-surface-variant dark:text-surface-variant pb-1 hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#">Brief</a>
+<a class="text-on-surface-variant dark:text-surface-variant pb-1 hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#">Questions</a>
+</nav>
+</div>
+</header>
+<!-- Main Editorial Canvas -->
+<main class="flex-1 w-full max-w-4xl mx-auto px-8 py-16 md:py-24">
+<!-- Editorial Header -->
+<div class="mb-12 text-center md:text-left">
+<h1 class="font-headline text-4xl md:text-5xl font-medium tracking-tight text-on-surface leading-[1.12] mb-4">
+        Turn a messy request into a clear brief
+      </h1>
+<p class="font-body text-base md:text-lg text-on-surface-variant max-w-2xl leading-relaxed">
+        Paste a client email, Slack thread, or voice-to-text note below.
+      </p>
+</div>
+<!-- Input Card -->
+<section class="bg-surface-container-lowest rounded-xl border border-outline-variant/60 sahara-card-shadow overflow-hidden transition-all duration-200">
+<div class="p-7 md:p-8">
+<!-- Card Top Label & Counter -->
+<div class="flex items-center justify-between mb-3">
+<label class="text-sm font-semibold text-on-surface tracking-tight" for="client-message">
+            Client message
+          </label>
+<span class="text-xs font-medium text-on-surface-variant tabular-nums" id="char-count">
+            160 chars
+          </span>
+</div>
+<!-- Textarea -->
+<textarea class="w-full rounded-lg bg-surface-container-lowest border border-outline-variant/80 px-4 py-3.5 text-base text-on-surface placeholder:text-outline focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none resize-y leading-relaxed transition-colors duration-200" id="client-message" placeholder="Paste your client's message here..." rows="7">Hi! We need a modern website built quickly for our boutique bakery. Needs a menu, contact form, and maybe online ordering later. Let us know when you can start!</textarea>
+</div>
+<!-- Card Bottom Bar -->
+<div class="px-7 md:px-8 py-4 bg-surface-container-low/70 border-t border-outline-variant/50 flex flex-wrap items-center justify-between gap-4">
+<div class="flex items-center gap-5">
+<button class="inline-flex items-center gap-1.5 text-sm font-medium text-on-surface-variant hover:text-primary transition-colors duration-200" id="load-sample-btn" type="button">
+<span class="material-symbols-outlined text-[18px]">description</span>
+<span>Load sample</span>
+</button>
+<span aria-hidden="true" class="h-3.5 w-px bg-outline-variant/80"></span>
+<button class="inline-flex items-center gap-1.5 text-sm font-medium text-on-surface-variant hover:text-tertiary transition-colors duration-200" id="clear-btn" type="button">
+<span class="material-symbols-outlined text-[18px]">close</span>
+<span>Clear</span>
+</button>
+</div>
+<div class="inline-flex items-center gap-2 text-xs font-medium text-on-surface-variant" id="status-indicator">
+<span class="w-2 h-2 rounded-full bg-primary" id="status-dot"></span>
+<span id="status-text">Ready to extract</span>
+</div>
+</div>
+</section>
+<!-- Primary CTA -->
+<div class="mt-8 flex justify-end">
+<button class="inline-flex items-center gap-2.5 bg-primary hover:bg-on-primary-fixed-variant text-on-primary font-medium text-sm md:text-base px-7 py-3.5 rounded-lg sahara-card-shadow transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-background" id="review-btn" type="button">
+<span>Review Request</span>
+<span class="material-symbols-outlined text-[20px]">arrow_forward</span>
+</button>
+</div>
+</main>
+<script>
+    (function () {
+      const textarea = document.getElementById('client-message');
+      const charCount = document.getElementById('char-count');
+      const loadSampleBtn = document.getElementById('load-sample-btn');
+      const clearBtn = document.getElementById('clear-btn');
+      const statusDot = document.getElementById('status-dot');
+      const statusText = document.getElementById('status-text');
+
+      const sampleText = "Hi! We need a modern website built quickly for our boutique bakery. Needs a menu, contact form, and maybe online ordering later. Let us know when you can start!";
+
+      function updateState() {
+        const length = textarea.value.length;
+        charCount.textContent = `${length} chars`;
+
+        if (textarea.value.trim().length > 0) {
+          statusDot.classList.remove('bg-outline-variant');
+          statusDot.classList.add('bg-primary');
+          statusText.textContent = 'Ready to extract';
+        } else {
+          statusDot.classList.remove('bg-primary');
+          statusDot.classList.add('bg-outline-variant');
+          statusText.textContent = 'Waiting for input';
+        }
+      }
+
+      textarea.addEventListener('input', updateState);
+
+      clearBtn.addEventListener('click', () => {
+        textarea.value = '';
+        updateState();
+        textarea.focus();
+      });
+
+      loadSampleBtn.addEventListener('click', () => {
+        textarea.value = sampleText;
+        updateState();
+        textarea.focus();
+      });
+
+      updateState();
+    })();
+  </script>
+</body></html>

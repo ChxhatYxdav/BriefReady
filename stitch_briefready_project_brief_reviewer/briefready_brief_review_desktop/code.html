@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>BriefReady — Brief Review</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&amp;family=Manrope:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "error-container": "#fce4e0",
+            "surface-bright": "#faf5ee",
+            "on-tertiary": "#ffffff",
+            "outline": "#9a9088",
+            "error": "#c0392b",
+            "background": "#faf5ee",
+            "tertiary-fixed-dim": "#e8a0a0",
+            "on-secondary-container": "#605850",
+            "surface-variant": "#ece6dc",
+            "tertiary-container": "#d47070",
+            "surface-container-low": "#f6f0e8",
+            "on-surface": "#3a302a",
+            "on-background": "#3a302a",
+            "on-primary-container": "#fbe8d8",
+            "on-error-container": "#7a1a10",
+            "on-secondary-fixed": "#2a2420",
+            "surface-container": "#f2ece4",
+            "inverse-primary": "#f0a878",
+            "secondary": "#78706a",
+            "on-secondary": "#ffffff",
+            "on-primary-fixed-variant": "#8a4518",
+            "surface-container-highest": "#e6e0d6",
+            "secondary-fixed-dim": "#cec6be",
+            "tertiary-fixed": "#fce0e0",
+            "surface-container-lowest": "#ffffff",
+            "primary-container": "#e08850",
+            "surface-tint": "#c2652a",
+            "on-surface-variant": "#605850",
+            "on-tertiary-fixed": "#2e1515",
+            "on-error": "#ffffff",
+            "surface-dim": "#dcd6cc",
+            "on-secondary-fixed-variant": "#504840",
+            "on-primary-fixed": "#401a08",
+            "primary-fixed": "#fbe8d8",
+            "tertiary": "#8c3c3c",
+            "surface-container-high": "#ece6dc",
+            "surface": "#faf5ee",
+            "inverse-on-surface": "#faf5ee",
+            "secondary-container": "#eae2da",
+            "primary": "#c2652a",
+            "on-primary": "#ffffff",
+            "inverse-surface": "#3a302a",
+            "outline-variant": "#d8d0c8",
+            "on-tertiary-container": "#3a2020",
+            "primary-fixed-dim": "#f0a878",
+            "secondary-fixed": "#eae2da",
+            "on-tertiary-fixed-variant": "#6e3030"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "EB Garamond"
+            ],
+            "display": [
+              "EB Garamond"
+            ],
+            "body": [
+              "Manrope"
+            ],
+            "label": [
+              "Manrope"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    .sahara-shadow {
+      box-shadow: 0 2px 16px rgba(58, 48, 42, 0.04);
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body antialiased min-h-screen flex flex-col">
+<!-- Top Navigation Bar -->
+<header class="sticky top-0 z-30 docked full-width top-0 border-b border-outline-variant/60 dark:border-outline/40 bg-surface dark:bg-inverse-surface">
+<nav class="flex justify-between items-center max-w-7xl mx-auto px-8 py-4 w-full">
+<div class="flex items-center gap-10">
+<a class="font-headline text-2xl font-bold tracking-tight text-on-surface dark:text-inverse-on-surface" href="#">
+          BriefReady
+        </a>
+<div class="hidden md:flex items-center gap-8 text-sm font-label">
+<a class="text-on-surface-variant dark:text-surface-variant pb-1 hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#">Request</a>
+<a aria-current="page" class="border-b-2 border-primary text-primary dark:border-inverse-primary dark:text-inverse-primary font-semibold pb-1 transition-all duration-200 ease-out" href="#">Review</a>
+<a class="text-on-surface-variant dark:text-surface-variant pb-1 hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#">Brief</a>
+<a class="text-on-surface-variant dark:text-surface-variant pb-1 hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#">Questions</a>
+</div>
+</div>
+<div class="flex items-center gap-3">
+<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-surface-container text-on-surface-variant border border-outline-variant/60">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+          Draft #04
+        </span>
+</div>
+</nav>
+</header>
+<!-- Main Content -->
+<main class="flex-1 max-w-7xl w-full mx-auto px-8 py-10">
+<!-- Header Row -->
+<div class="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-10 border-b border-outline-variant/60">
+<div class="max-w-2xl">
+<p class="text-xs font-semibold tracking-widest text-primary mb-2">STEP 2 OF 4</p>
+<h1 class="font-headline text-4xl md:text-5xl font-semibold text-on-surface tracking-tight leading-tight">
+          Brief Review
+        </h1>
+<p class="mt-3 text-base text-on-surface-variant leading-relaxed">
+          We analyzed the client's pasted message to separate confirmed scope from vague or missing details.
+        </p>
+</div>
+<div class="shrink-0">
+<button class="inline-flex items-center gap-2.5 bg-primary hover:bg-on-primary-fixed-variant text-on-primary font-medium text-sm px-6 py-3.5 rounded-lg transition-colors duration-200 sahara-shadow" type="button">
+<span>Generate Client Questions</span>
+<span class="material-symbols-outlined text-lg" data-icon="arrow_forward">arrow_forward</span>
+</button>
+</div>
+</div>
+<!-- Two-Column Desktop Layout -->
+<div class="mt-10 flex flex-col lg:flex-row gap-10 items-start">
+<!-- Left Sticky Column (40% width) -->
+<aside class="w-full lg:w-[40%] lg:sticky lg:top-24">
+<div class="bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-8 sahara-shadow">
+<div class="flex items-center justify-between mb-6">
+<h2 class="font-headline text-2xl font-semibold text-on-surface">Original Request</h2>
+<span class="text-xs font-medium text-on-surface-variant bg-surface-container-low px-2.5 py-1 rounded-md border border-outline-variant/40">
+              Pasted message
+            </span>
+</div>
+<blockquote class="font-headline italic text-lg leading-relaxed text-on-surface space-y-4 border-l-2 border-outline-variant pl-5">
+<p>
+              “Hi team, we're opening our second bistro location and need a
+              <mark class="bg-secondary-container text-on-secondary-fixed px-1.5 py-0.5 rounded not-italic font-body text-sm font-medium">modern website</mark>
+              built
+              <mark class="bg-secondary-container text-on-secondary-fixed px-1.5 py-0.5 rounded not-italic font-body text-sm font-medium">quickly</mark>.
+            </p>
+<p>
+              At minimum, we definitely need a
+              <mark class="bg-primary-fixed text-on-primary-fixed px-1.5 py-0.5 rounded not-italic font-body text-sm font-medium">Menu page</mark>
+              with our seasonal dishes and a
+              <mark class="bg-primary-fixed text-on-primary-fixed px-1.5 py-0.5 rounded not-italic font-body text-sm font-medium">Contact form</mark>
+              for private dining inquiries.
+            </p>
+<p>
+              We're also thinking about
+              <mark class="bg-tertiary-fixed text-on-tertiary-fixed-variant px-1.5 py-0.5 rounded not-italic font-body text-sm font-medium">maybe online ordering later</mark>,
+              so let us know how that works. Thanks!”
+            </p>
+</blockquote>
+<!-- Legend -->
+<div class="mt-8 pt-6 border-t border-outline-variant/60">
+<p class="text-xs font-semibold text-on-surface-variant mb-3">Highlight Legend</p>
+<div class="flex flex-wrap gap-x-5 gap-y-2.5 text-xs text-on-surface-variant">
+<div class="flex items-center gap-2">
+<span class="w-3 h-3 rounded-sm bg-primary-fixed border border-primary/30 inline-block"></span>
+<span>Confirmed scope</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="w-3 h-3 rounded-sm bg-secondary-container border border-outline/30 inline-block"></span>
+<span>Vague / Needs clarity</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="w-3 h-3 rounded-sm bg-tertiary-fixed border border-tertiary/30 inline-block"></span>
+<span>Unconfirmed scope</span>
+</div>
+</div>
+</div>
+</div>
+</aside>
+<!-- Right Column (60% width) -->
+<section class="w-full lg:w-[60%]">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+<h2 class="font-headline text-2xl font-semibold text-on-surface">
+            Findings <span class="text-on-surface-variant font-normal text-xl">(9 items)</span>
+</h2>
+<!-- Filter Pills -->
+<div class="flex flex-wrap items-center gap-2" id="filter-pills">
+<button class="filter-pill active px-3.5 py-1.5 rounded-full text-xs font-semibold bg-on-surface text-surface transition-colors duration-200" data-filter="all" type="button">
+              All (9)
+            </button>
+<button class="filter-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-surface-container-low text-on-surface-variant border border-outline-variant/60 hover:border-primary/50 transition-colors duration-200" data-filter="confirmed" type="button">
+              Confirmed (2)
+            </button>
+<button class="filter-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-surface-container-low text-on-surface-variant border border-outline-variant/60 hover:border-primary/50 transition-colors duration-200" data-filter="unclear" type="button">
+              Unclear (3)
+            </button>
+<button class="filter-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-surface-container-low text-on-surface-variant border border-outline-variant/60 hover:border-primary/50 transition-colors duration-200" data-filter="missing" type="button">
+              Missing (4)
+            </button>
+</div>
+</div>
+<!-- Findings Cards -->
+<div class="space-y-4" id="findings-list">
+<!-- 1. Menu page (Confirmed) -->
+<article class="finding-card bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-7 sahara-shadow transition-all duration-200" data-category="confirmed">
+<div class="flex items-start justify-between gap-4 mb-3">
+<div class="flex items-center gap-3">
+<span class="w-8 h-8 rounded-lg bg-primary-fixed text-on-primary-fixed flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-lg" data-icon="check_circle">check_circle</span>
+</span>
+<h3 class="font-headline text-xl font-semibold text-on-surface">Menu page</h3>
+</div>
+<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-primary-fixed text-on-primary-fixed shrink-0">
+                Confirmed
+              </span>
+</div>
+<p class="text-sm text-on-surface-variant leading-relaxed">
+              Explicitly requested by the client: <span class="italic text-on-surface">“we definitely need a Menu page with our seasonal dishes”</span>. Ready to be included in the core sitemap.
+            </p>
+</article>
+<!-- 2. Contact form (Confirmed) -->
+<article class="finding-card bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-7 sahara-shadow transition-all duration-200" data-category="confirmed">
+<div class="flex items-start justify-between gap-4 mb-3">
+<div class="flex items-center gap-3">
+<span class="w-8 h-8 rounded-lg bg-primary-fixed text-on-primary-fixed flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-lg" data-icon="check_circle">check_circle</span>
+</span>
+<h3 class="font-headline text-xl font-semibold text-on-surface">Contact form</h3>
+</div>
+<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-primary-fixed text-on-primary-fixed shrink-0">
+                Confirmed
+              </span>
+</div>
+<p class="text-sm text-on-surface-variant leading-relaxed">
+              Explicitly requested for a specific use case: <span class="italic text-on-surface">“a Contact form for private dining inquiries”</span>. Standard inquiry fields can be scoped.
+            </p>
+</article>
+<!-- 3. 'modern website' (Unclear) -->
+<article class="finding-card bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-7 sahara-shadow transition-all duration-200" data-category="unclear">
+<div class="flex items-start justify-between gap-4 mb-3">
+<div class="flex items-center gap-3">
+<span class="w-8 h-8 rounded-lg bg-secondary-container text-on-secondary-fixed flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-lg" data-icon="help">help</span>
+</span>
+<h3 class="font-headline text-xl font-semibold text-on-surface">'modern website'</h3>
+</div>
+<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-secondary-container text-on-secondary-fixed shrink-0">
+                Unclear
+              </span>
+</div>
+<p class="text-sm text-on-surface-variant leading-relaxed">
+              Subjective aesthetic direction. Needs visual references, brand guidelines, or competitor examples to align on tone, typography, and layout complexity.
+            </p>
+</article>
+<!-- 4. 'quickly' (Unclear) -->
+<article class="finding-card bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-7 sahara-shadow transition-all duration-200" data-category="unclear">
+<div class="flex items-start justify-between gap-4 mb-3">
+<div class="flex items-center gap-3">
+<span class="w-8 h-8 rounded-lg bg-secondary-container text-on-secondary-fixed flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-lg" data-icon="schedule">schedule</span>
+</span>
+<h3 class="font-headline text-xl font-semibold text-on-surface">'quickly'</h3>
+</div>
+<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-secondary-container text-on-secondary-fixed shrink-0">
+                Unclear
+              </span>
+</div>
+<p class="text-sm text-on-surface-variant leading-relaxed">
+              Relative timeline expectation without a calendar date. Could mean 2 weeks or 2 months—must be anchored to their second location's opening date.
+            </p>
+</article>
+<!-- 5. 'maybe online ordering later' (Unclear) -->
+<article class="finding-card bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-7 sahara-shadow transition-all duration-200" data-category="unclear">
+<div class="flex items-start justify-between gap-4 mb-3">
+<div class="flex items-center gap-3">
+<span class="w-8 h-8 rounded-lg bg-tertiary-fixed text-on-tertiary-fixed-variant flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-lg" data-icon="alt_route">alt_route</span>
+</span>
+<h3 class="font-headline text-xl font-semibold text-on-surface">'maybe online ordering later'</h3>
+</div>
+<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-secondary-container text-on-secondary-fixed shrink-0">
+                Unclear
+              </span>
+</div>
+<p class="text-sm text-on-surface-variant leading-relaxed">
+              Unconfirmed future phase. Clarify whether Phase 1 architecture needs to support a future POS/ordering integration or if a simple third-party link will suffice.
+            </p>
+</article>
+<!-- 6. Total page count (Missing) -->
+<article class="finding-card bg-surface-container-low border border-outline-variant/60 rounded-xl p-7 sahara-shadow transition-all duration-200" data-category="missing">
+<div class="flex items-start justify-between gap-4 mb-3">
+<div class="flex items-center gap-3">
+<span class="w-8 h-8 rounded-lg bg-error-container text-on-error-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-lg" data-icon="layers_clear">layers_clear</span>
+</span>
+<h3 class="font-headline text-xl font-semibold text-on-surface">Total page count</h3>
+</div>
+<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-error-container text-on-error-container shrink-0">
+                Missing
+              </span>
+</div>
+<p class="text-sm text-on-surface-variant leading-relaxed">
+              Only Menu and Contact are mentioned. No mention of Home, About/Story, Locations, or Reservations pages, which directly impacts design and development effort.
+            </p>
+</article>
+<!-- 7. Content & photo provider (Missing) -->
+<article class="finding-card bg-surface-container-low border border-outline-variant/60 rounded-xl p-7 sahara-shadow transition-all duration-200" data-category="missing">
+<div class="flex items-start justify-between gap-4 mb-3">
+<div class="flex items-center gap-3">
+<span class="w-8 h-8 rounded-lg bg-error-container text-on-error-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-lg" data-icon="photo_library">photo_library</span>
+</span>
+<h3 class="font-headline text-xl font-semibold text-on-surface">Content &amp; photo provider</h3>
+</div>
+<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-error-container text-on-error-container shrink-0">
+                Missing
+              </span>
+</div>
+<p class="text-sm text-on-surface-variant leading-relaxed">
+              No indication of who is supplying dish photography, interior shots, or written copy. Copywriting and photography are frequent bottlenecks.
+            </p>
+</article>
+<!-- 8. Launch deadline (Missing) -->
+<article class="finding-card bg-surface-container-low border border-outline-variant/60 rounded-xl p-7 sahara-shadow transition-all duration-200" data-category="missing">
+<div class="flex items-start justify-between gap-4 mb-3">
+<div class="flex items-center gap-3">
+<span class="w-8 h-8 rounded-lg bg-error-container text-on-error-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-lg" data-icon="event_busy">event_busy</span>
+</span>
+<h3 class="font-headline text-xl font-semibold text-on-surface">Launch deadline</h3>
+</div>
+<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-error-container text-on-error-container shrink-0">
+                Missing
+              </span>
+</div>
+<p class="text-sm text-on-surface-variant leading-relaxed">
+              No hard target date or milestone schedule provided. Required to establish sprint capacity and client feedback turnaround SLAs.
+            </p>
+</article>
+<!-- 9. Definition of done (Missing) -->
+<article class="finding-card bg-surface-container-low border border-outline-variant/60 rounded-xl p-7 sahara-shadow transition-all duration-200" data-category="missing">
+<div class="flex items-start justify-between gap-4 mb-3">
+<div class="flex items-center gap-3">
+<span class="w-8 h-8 rounded-lg bg-error-container text-on-error-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-lg" data-icon="task_alt">task_alt</span>
+</span>
+<h3 class="font-headline text-xl font-semibold text-on-surface">Definition of done</h3>
+</div>
+<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-error-container text-on-error-container shrink-0">
+                Missing
+              </span>
+</div>
+<p class="text-sm text-on-surface-variant leading-relaxed">
+              Acceptance criteria, hosting/domain transfer responsibilities, and post-launch support expectations are not defined.
+            </p>
+</article>
+</div>
+</section>
+</div>
+</main>
+<script>
+    const filterPills = document.querySelectorAll('.filter-pill');
+    const findingCards = document.querySelectorAll('.finding-card');
+
+    filterPills.forEach(pill => {
+      pill.addEventListener('click', () => {
+        const filter = pill.getAttribute('data-filter');
+
+        filterPills.forEach(p => {
+          p.classList.remove('bg-on-surface', 'text-surface', 'font-semibold');
+          p.classList.add('bg-surface-container-low', 'text-on-surface-variant', 'border', 'border-outline-variant/60', 'font-medium');
+        });
+
+        pill.classList.remove('bg-surface-container-low', 'text-on-surface-variant', 'border', 'border-outline-variant/60', 'font-medium');
+        pill.classList.add('bg-on-surface', 'text-surface', 'font-semibold');
+
+        findingCards.forEach(card => {
+          if (filter === 'all' || card.getAttribute('data-category') === filter) {
+            card.style.display = 'block';
+          } else {
+            card.style.display = 'none';
+          }
+        });
+      });
+    });
+  </script>
+</body></html>

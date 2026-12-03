@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>BriefReady — Questions for Client</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&amp;family=Manrope:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "error-container": "#fce4e0",
+            "surface-bright": "#faf5ee",
+            "on-tertiary": "#ffffff",
+            "outline": "#9a9088",
+            "error": "#c0392b",
+            "background": "#faf5ee",
+            "tertiary-fixed-dim": "#e8a0a0",
+            "on-secondary-container": "#605850",
+            "surface-variant": "#ece6dc",
+            "tertiary-container": "#d47070",
+            "surface-container-low": "#f6f0e8",
+            "on-surface": "#3a302a",
+            "on-background": "#3a302a",
+            "on-primary-container": "#fbe8d8",
+            "on-error-container": "#7a1a10",
+            "on-secondary-fixed": "#2a2420",
+            "surface-container": "#f2ece4",
+            "inverse-primary": "#f0a878",
+            "secondary": "#78706a",
+            "on-secondary": "#ffffff",
+            "on-primary-fixed-variant": "#8a4518",
+            "surface-container-highest": "#e6e0d6",
+            "secondary-fixed-dim": "#cec6be",
+            "tertiary-fixed": "#fce0e0",
+            "surface-container-lowest": "#ffffff",
+            "primary-container": "#e08850",
+            "surface-tint": "#c2652a",
+            "on-surface-variant": "#605850",
+            "on-tertiary-fixed": "#2e1515",
+            "on-error": "#ffffff",
+            "surface-dim": "#dcd6cc",
+            "on-secondary-fixed-variant": "#504840",
+            "on-primary-fixed": "#401a08",
+            "primary-fixed": "#fbe8d8",
+            "tertiary": "#8c3c3c",
+            "surface-container-high": "#ece6dc",
+            "surface": "#faf5ee",
+            "inverse-on-surface": "#faf5ee",
+            "secondary-container": "#eae2da",
+            "primary": "#c2652a",
+            "on-primary": "#ffffff",
+            "inverse-surface": "#3a302a",
+            "outline-variant": "#d8d0c8",
+            "on-tertiary-container": "#3a2020",
+            "primary-fixed-dim": "#f0a878",
+            "secondary-fixed": "#eae2da",
+            "on-tertiary-fixed-variant": "#6e3030"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "EB Garamond"
+            ],
+            "display": [
+              "EB Garamond"
+            ],
+            "body": [
+              "Manrope"
+            ],
+            "label": [
+              "Manrope"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    .sahara-shadow {
+      box-shadow: 0 2px 16px rgba(58, 48, 42, 0.04);
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased min-h-screen flex flex-col">
+<!-- Top Navigation Bar -->
+<header class="sticky top-0 z-30 w-full border-b border-outline-variant/60 dark:border-outline/40 bg-surface dark:bg-inverse-surface">
+<div class="flex justify-between items-center max-w-7xl mx-auto px-8 py-4 w-full">
+<div class="flex items-center gap-10">
+<a class="font-headline text-2xl font-bold tracking-tight text-on-surface dark:text-inverse-on-surface" href="#">
+          BriefReady
+        </a>
+<nav aria-label="Primary Navigation" class="hidden md:flex items-center gap-7 text-sm font-body">
+<a class="text-on-surface-variant dark:text-surface-variant pb-1 hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#">Request</a>
+<a class="text-on-surface-variant dark:text-surface-variant pb-1 hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#">Review</a>
+<a class="text-on-surface-variant dark:text-surface-variant pb-1 hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#">Brief</a>
+<a aria-current="page" class="border-b-2 border-primary text-primary dark:border-inverse-primary dark:text-inverse-primary font-semibold pb-1 transition-colors duration-200" href="#">Questions</a>
+</nav>
+</div>
+<div class="flex items-center gap-3">
+<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-surface-container text-on-surface-variant border border-outline-variant/60" id="nav-question-count">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+          4 Questions
+        </span>
+</div>
+</div>
+</header>
+<!-- Main Content -->
+<main class="flex-1 w-full max-w-4xl mx-auto px-6 sm:px-8 py-12 md:py-16">
+<!-- Header Row -->
+<div class="flex flex-col sm:flex-row sm:items-end justify-between gap-6 mb-10">
+<div>
+<h1 class="font-headline text-4xl sm:text-5xl font-semibold text-on-surface tracking-tight leading-tight">
+          Questions for Client
+        </h1>
+<p class="text-on-surface-variant font-body text-base mt-2.5">
+          Prioritized to unblock scope and timeline before work begins.
+        </p>
+</div>
+<button class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-primary text-on-primary font-medium text-sm hover:bg-primary/90 active:scale-[0.99] transition-all duration-200 shrink-0 sahara-shadow" id="copy-all-btn" type="button">
+<span class="material-symbols-outlined text-[18px]" id="copy-icon">content_copy</span>
+<span id="copy-label">Copy All Questions</span>
+</button>
+</div>
+<!-- Question Cards List -->
+<div class="space-y-4" id="questions-list">
+<!-- Question 1 -->
+<article class="question-card group bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-7 sahara-shadow transition-all duration-200 hover:border-outline/60" data-id="1">
+<div class="flex items-start justify-between gap-4 mb-3.5">
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-tertiary-fixed text-on-tertiary-fixed-variant">
+            High Priority
+          </span>
+<div class="flex items-center gap-1 opacity-70 group-hover:opacity-100 transition-opacity duration-200">
+<button aria-label="Edit question" class="edit-btn p-1.5 rounded-lg text-on-surface-variant hover:text-primary hover:bg-surface-container transition-colors" title="Edit question" type="button">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+<button aria-label="Remove question" class="remove-btn p-1.5 rounded-lg text-on-surface-variant hover:text-error hover:bg-error-container/50 transition-colors" title="Remove question" type="button">
+<span class="material-symbols-outlined text-[18px]">delete</span>
+</button>
+</div>
+</div>
+<h2 class="question-text font-body text-lg font-bold text-on-surface leading-snug mb-3.5">
+          What is your target launch date or deadline?
+        </h2>
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-surface-container-low text-on-surface-variant border border-outline-variant/50">
+<span class="material-symbols-outlined text-[14px] text-primary">lightbulb</span>
+            Clarifies 'quickly'
+          </span>
+</div>
+</article>
+<!-- Question 2 -->
+<article class="question-card group bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-7 sahara-shadow transition-all duration-200 hover:border-outline/60" data-id="2">
+<div class="flex items-start justify-between gap-4 mb-3.5">
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-tertiary-fixed text-on-tertiary-fixed-variant">
+            High Priority
+          </span>
+<div class="flex items-center gap-1 opacity-70 group-hover:opacity-100 transition-opacity duration-200">
+<button aria-label="Edit question" class="edit-btn p-1.5 rounded-lg text-on-surface-variant hover:text-primary hover:bg-surface-container transition-colors" title="Edit question" type="button">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+<button aria-label="Remove question" class="remove-btn p-1.5 rounded-lg text-on-surface-variant hover:text-error hover:bg-error-container/50 transition-colors" title="Remove question" type="button">
+<span class="material-symbols-outlined text-[18px]">delete</span>
+</button>
+</div>
+</div>
+<h2 class="question-text font-body text-lg font-bold text-on-surface leading-snug mb-3.5">
+          Who will provide the final copy and bakery photos?
+        </h2>
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-surface-container-low text-on-surface-variant border border-outline-variant/50">
+<span class="material-symbols-outlined text-[14px] text-primary">person_alert</span>
+            Missing responsibility
+          </span>
+</div>
+</article>
+<!-- Question 3 -->
+<article class="question-card group bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-7 sahara-shadow transition-all duration-200 hover:border-outline/60" data-id="3">
+<div class="flex items-start justify-between gap-4 mb-3.5">
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary-fixed text-on-primary-fixed-variant">
+            Medium Priority
+          </span>
+<div class="flex items-center gap-1 opacity-70 group-hover:opacity-100 transition-opacity duration-200">
+<button aria-label="Edit question" class="edit-btn p-1.5 rounded-lg text-on-surface-variant hover:text-primary hover:bg-surface-container transition-colors" title="Edit question" type="button">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+<button aria-label="Remove question" class="remove-btn p-1.5 rounded-lg text-on-surface-variant hover:text-error hover:bg-error-container/50 transition-colors" title="Remove question" type="button">
+<span class="material-symbols-outlined text-[18px]">delete</span>
+</button>
+</div>
+</div>
+<h2 class="question-text font-body text-lg font-bold text-on-surface leading-snug mb-3.5">
+          Should online ordering be included in phase 1 or left for later?
+        </h2>
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-surface-container-low text-on-surface-variant border border-outline-variant/50">
+<span class="material-symbols-outlined text-[14px] text-primary">lightbulb</span>
+            Clarifies 'maybe later'
+          </span>
+</div>
+</article>
+<!-- Question 4 -->
+<article class="question-card group bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-7 sahara-shadow transition-all duration-200 hover:border-outline/60" data-id="4">
+<div class="flex items-start justify-between gap-4 mb-3.5">
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary-fixed text-on-primary-fixed-variant">
+            Medium Priority
+          </span>
+<div class="flex items-center gap-1 opacity-70 group-hover:opacity-100 transition-opacity duration-200">
+<button aria-label="Edit question" class="edit-btn p-1.5 rounded-lg text-on-surface-variant hover:text-primary hover:bg-surface-container transition-colors" title="Edit question" type="button">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+<button aria-label="Remove question" class="remove-btn p-1.5 rounded-lg text-on-surface-variant hover:text-error hover:bg-error-container/50 transition-colors" title="Remove question" type="button">
+<span class="material-symbols-outlined text-[18px]">delete</span>
+</button>
+</div>
+</div>
+<h2 class="question-text font-body text-lg font-bold text-on-surface leading-snug mb-3.5">
+          Can you share 2–3 websites you like the look of?
+        </h2>
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-surface-container-low text-on-surface-variant border border-outline-variant/50">
+<span class="material-symbols-outlined text-[14px] text-primary">lightbulb</span>
+            Clarifies 'modern'
+          </span>
+</div>
+</article>
+</div>
+<!-- Add Another Question Button -->
+<div class="mt-6">
+<button class="w-full py-4 px-6 rounded-xl border-2 border-dashed border-outline-variant text-on-surface-variant font-medium text-sm hover:border-primary hover:text-primary hover:bg-surface-container-low/60 transition-all duration-200 flex items-center justify-center gap-2" id="add-question-btn" type="button">
+        + Add another question
+      </button>
+</div>
+</main>
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const questionsList = document.getElementById('questions-list');
+      const copyAllBtn = document.getElementById('copy-all-btn');
+      const copyIcon = document.getElementById('copy-icon');
+      const copyLabel = document.getElementById('copy-label');
+      const addQuestionBtn = document.getElementById('add-question-btn');
+      const navCountPill = document.getElementById('nav-question-count');
+
+      function updateCount() {
+        const count = questionsList.querySelectorAll('.question-card').length;
+        navCountPill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>${count} Question${count === 1 ? '' : 's'}`;
+      }
+
+      copyAllBtn.addEventListener('click', () => {
+        const questions = Array.from(questionsList.querySelectorAll('.question-text'))
+          .map((el, idx) => `${idx + 1}. ${el.textContent.trim()}`)
+          .join('\n');
+
+        if (navigator.clipboard && questions) {
+          navigator.clipboard.writeText(questions).catch(() => {});
+        }
+
+        copyIcon.textContent = 'check';
+        copyLabel.textContent = 'Copied to Clipboard';
+        setTimeout(() => {
+          copyIcon.textContent = 'content_copy';
+          copyLabel.textContent = 'Copy All Questions';
+        }, 2000);
+      });
+
+      questionsList.addEventListener('click', (e) => {
+        const removeBtn = e.target.closest('.remove-btn');
+        if (removeBtn) {
+          const card = removeBtn.closest('.question-card');
+          card.style.opacity = '0';
+          card.style.transform = 'translateY(-4px)';
+          setTimeout(() => {
+            card.remove();
+            updateCount();
+          }, 180);
+          return;
+        }
+
+        const editBtn = e.target.closest('.edit-btn');
+        if (editBtn) {
+          const card = editBtn.closest('.question-card');
+          const textEl = card.querySelector('.question-text');
+          const isEditing = textEl.getAttribute('contenteditable') === 'true';
+
+          if (!isEditing) {
+            textEl.setAttribute('contenteditable', 'true');
+            textEl.classList.add('outline-none', 'ring-2', 'ring-primary/40', 'rounded', 'px-2', 'py-1', '-mx-2', 'bg-surface-container-low');
+            textEl.focus();
+            editBtn.querySelector('.material-symbols-outlined').textContent = 'check';
+          } else {
+            textEl.setAttribute('contenteditable', 'false');
+            textEl.classList.remove('outline-none', 'ring-2', 'ring-primary/40', 'rounded', 'px-2', 'py-1', '-mx-2', 'bg-surface-container-low');
+            editBtn.querySelector('.material-symbols-outlined').textContent = 'edit';
+          }
+        }
+      });
+
+      addQuestionBtn.addEventListener('click', () => {
+        const newCard = document.createElement('article');
+        newCard.className = 'question-card group bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-7 sahara-shadow transition-all duration-200 hover:border-outline/60';
+        newCard.innerHTML = `
+          <div class="flex items-start justify-between gap-4 mb-3.5">
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary-fixed text-on-primary-fixed-variant">
+              Medium Priority
+            </span>
+            <div class="flex items-center gap-1 opacity-70 group-hover:opacity-100 transition-opacity duration-200">
+              <button type="button" class="edit-btn p-1.5 rounded-lg text-on-surface-variant hover:text-primary hover:bg-surface-container transition-colors" title="Edit question" aria-label="Edit question">
+                <span class="material-symbols-outlined text-[18px]">check</span>
+              </button>
+              <button type="button" class="remove-btn p-1.5 rounded-lg text-on-surface-variant hover:text-error hover:bg-error-container/50 transition-colors" title="Remove question" aria-label="Remove question">
+                <span class="material-symbols-outlined text-[18px]">delete</span>
+              </button>
+            </div>
+          </div>
+          <h2 contenteditable="true" class="question-text font-body text-lg font-bold text-on-surface leading-snug mb-3.5 outline-none ring-2 ring-primary/40 rounded px-2 py-1 -mx-2 bg-surface-container-low">
+            New client question...
+          </h2>
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-surface-container-low text-on-surface-variant border border-outline-variant/50">
+              <span class="material-symbols-outlined text-[14px] text-primary">lightbulb</span>
+              Custom addition
+            </span>
+          </div>
+        `;
+        questionsList.appendChild(newCard);
+        updateCount();
+        const heading = newCard.querySelector('.question-text');
+        heading.focus();
+      });
+    });
+  </script>
+</body></html>

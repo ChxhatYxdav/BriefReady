@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>BriefReady — Project Brief</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&amp;family=Manrope:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "error-container": "#fce4e0",
+            "surface-bright": "#faf5ee",
+            "on-tertiary": "#ffffff",
+            "outline": "#9a9088",
+            "error": "#c0392b",
+            "background": "#faf5ee",
+            "tertiary-fixed-dim": "#e8a0a0",
+            "on-secondary-container": "#605850",
+            "surface-variant": "#ece6dc",
+            "tertiary-container": "#d47070",
+            "surface-container-low": "#f6f0e8",
+            "on-surface": "#3a302a",
+            "on-background": "#3a302a",
+            "on-primary-container": "#fbe8d8",
+            "on-error-container": "#7a1a10",
+            "on-secondary-fixed": "#2a2420",
+            "surface-container": "#f2ece4",
+            "inverse-primary": "#f0a878",
+            "secondary": "#78706a",
+            "on-secondary": "#ffffff",
+            "on-primary-fixed-variant": "#8a4518",
+            "surface-container-highest": "#e6e0d6",
+            "secondary-fixed-dim": "#cec6be",
+            "tertiary-fixed": "#fce0e0",
+            "surface-container-lowest": "#ffffff",
+            "primary-container": "#e08850",
+            "surface-tint": "#c2652a",
+            "on-surface-variant": "#605850",
+            "on-tertiary-fixed": "#2e1515",
+            "on-error": "#ffffff",
+            "surface-dim": "#dcd6cc",
+            "on-secondary-fixed-variant": "#504840",
+            "on-primary-fixed": "#401a08",
+            "primary-fixed": "#fbe8d8",
+            "tertiary": "#8c3c3c",
+            "surface-container-high": "#ece6dc",
+            "surface": "#faf5ee",
+            "inverse-on-surface": "#faf5ee",
+            "secondary-container": "#eae2da",
+            "primary": "#c2652a",
+            "on-primary": "#ffffff",
+            "inverse-surface": "#3a302a",
+            "outline-variant": "#d8d0c8",
+            "on-tertiary-container": "#3a2020",
+            "primary-fixed-dim": "#f0a878",
+            "secondary-fixed": "#eae2da",
+            "on-tertiary-fixed-variant": "#6e3030"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": ["EB Garamond"],
+            "display": ["EB Garamond"],
+            "body": ["Manrope"],
+            "label": ["Manrope"]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased min-h-screen flex flex-col">
+<!-- Top Navigation Bar -->
+<header class="sticky top-0 z-30 w-full border-b border-outline-variant/60 dark:border-outline/40 bg-surface dark:bg-inverse-surface">
+<div class="flex justify-between items-center max-w-7xl mx-auto px-8 py-4 w-full">
+<div class="flex items-center gap-10">
+<a class="font-headline text-2xl font-bold tracking-tight text-on-surface dark:text-inverse-on-surface" href="#">BriefReady</a>
+<nav aria-label="Primary Navigation" class="hidden md:flex items-center gap-8 text-sm font-label">
+<a class="text-on-surface-variant dark:text-surface-variant pb-1 hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#">Request</a>
+<a class="text-on-surface-variant dark:text-surface-variant pb-1 hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#">Review</a>
+<a aria-current="page" class="border-b-2 border-primary text-primary dark:border-inverse-primary dark:text-inverse-primary font-semibold pb-1 transition-all duration-200 ease-out" href="#">Brief</a>
+<a class="text-on-surface-variant dark:text-surface-variant pb-1 hover:text-primary dark:hover:text-inverse-primary transition-colors duration-200" href="#">Questions</a>
+</nav>
+</div>
+<div class="flex items-center gap-3">
+<button class="inline-flex items-center gap-2 bg-primary text-on-primary px-4 py-2 rounded-lg text-sm font-semibold hover:bg-on-primary-fixed-variant transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-primary/40" id="copy-brief-btn" type="button">
+<span class="material-symbols-outlined text-[18px]" id="copy-brief-icon">content_copy</span>
+<span id="copy-brief-label">Copy Brief</span>
+</button>
+</div>
+</div>
+</header>
+<!-- Main Content -->
+<main class="flex-1 w-full max-w-7xl mx-auto px-8 py-12">
+<!-- Page Header -->
+<div class="mb-10">
+<p class="text-xs font-label font-semibold tracking-widest text-on-surface-variant uppercase mb-2">Project Scope &amp; Alignment</p>
+<h1 class="font-headline text-4xl md:text-5xl font-semibold tracking-tight text-on-surface">Project Brief</h1>
+</div>
+<!-- Two-Column Desktop Layout (60% / 40%) -->
+<div class="flex flex-col lg:flex-row gap-8 items-start">
+<!-- Left Column: Structured Brief (60%) -->
+<section aria-labelledby="structured-brief-heading" class="w-full lg:w-[60%] bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-8 shadow-[0_2px_16px_rgba(58,48,42,0.04)]">
+<div class="flex flex-wrap items-baseline justify-between gap-2 pb-6 mb-6 border-b border-outline-variant/60">
+<h2 class="font-headline text-2xl font-semibold text-on-surface" id="structured-brief-heading">Structured Brief</h2>
+<span class="inline-flex items-center gap-1.5 text-xs font-label text-on-surface-variant">
+<span class="material-symbols-outlined text-[15px] text-primary">edit</span>
+            Tap any field to edit
+          </span>
+</div>
+<div class="divide-y divide-outline-variant/40">
+<!-- Field 1: Project Goal -->
+<div class="py-4 first:pt-0">
+<label class="block text-xs font-label font-semibold text-on-surface-variant mb-1.5">Project Goal</label>
+<div aria-label="Edit Project Goal" class="editable-field group flex items-center justify-between gap-3 rounded-lg px-3 py-2 -mx-3 hover:bg-surface-container-low cursor-pointer transition-colors duration-150" data-field="project-goal" role="button" tabindex="0">
+<span class="field-value text-base font-medium text-on-surface">Boutique bakery website</span>
+<span class="material-symbols-outlined text-[16px] text-outline opacity-0 group-hover:opacity-100 transition-opacity">edit</span>
+</div>
+</div>
+<!-- Field 2: Confirmed Pages -->
+<div class="py-4">
+<label class="block text-xs font-label font-semibold text-on-surface-variant mb-1.5">Confirmed Pages</label>
+<div aria-label="Edit Confirmed Pages" class="editable-field group flex items-center justify-between gap-3 rounded-lg px-3 py-2 -mx-3 hover:bg-surface-container-low cursor-pointer transition-colors duration-150" data-field="confirmed-pages" role="button" tabindex="0">
+<span class="field-value text-base font-medium text-on-surface">Menu, Contact Form</span>
+<span class="material-symbols-outlined text-[16px] text-outline opacity-0 group-hover:opacity-100 transition-opacity">edit</span>
+</div>
+</div>
+<!-- Field 3: Timeline -->
+<div class="py-4">
+<label class="block text-xs font-label font-semibold text-on-surface-variant mb-2">Timeline</label>
+<div class="flex flex-wrap items-center gap-3" id="timeline-display">
+<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-secondary-container text-on-secondary-container" id="timeline-pill">
+<span class="material-symbols-outlined text-[14px]">schedule</span>
+<span id="timeline-value">To be confirmed</span>
+</span>
+<button class="text-xs font-semibold text-primary hover:underline focus:outline-none" id="set-date-btn" type="button">
+                Set date
+              </button>
+</div>
+<div class="hidden items-center gap-2 mt-1" id="timeline-editor">
+<input class="rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-1.5 text-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary" id="timeline-input" type="date"/>
+<button class="px-3 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-semibold hover:bg-on-primary-fixed-variant transition-colors" id="save-date-btn" type="button">Save</button>
+<button class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-on-surface-variant hover:bg-surface-container-low transition-colors" id="cancel-date-btn" type="button">Cancel</button>
+</div>
+</div>
+<!-- Field 4: Content Owner -->
+<div class="py-4">
+<label class="block text-xs font-label font-semibold text-on-surface-variant mb-1.5">Content Owner</label>
+<div aria-label="Edit Content Owner" class="editable-field group flex items-center justify-between gap-3 rounded-lg px-3 py-2 -mx-3 hover:bg-surface-container-low cursor-pointer transition-colors duration-150" data-field="content-owner" role="button" tabindex="0">
+<span class="field-value text-base text-on-surface-variant">To be confirmed</span>
+<span class="material-symbols-outlined text-[16px] text-outline opacity-0 group-hover:opacity-100 transition-opacity">edit</span>
+</div>
+</div>
+<!-- Field 5: Out of Scope / Later -->
+<div class="py-4 last:pb-0">
+<label class="block text-xs font-label font-semibold text-on-surface-variant mb-1.5">Out of Scope / Later</label>
+<div aria-label="Edit Out of Scope / Later" class="editable-field group flex items-center justify-between gap-3 rounded-lg px-3 py-2 -mx-3 hover:bg-surface-container-low cursor-pointer transition-colors duration-150" data-field="out-of-scope" role="button" tabindex="0">
+<span class="field-value text-base font-medium text-on-surface">Online ordering (TBD)</span>
+<span class="material-symbols-outlined text-[16px] text-outline opacity-0 group-hover:opacity-100 transition-opacity">edit</span>
+</div>
+</div>
+</div>
+</section>
+<!-- Right Column: Deliverables Checklist (40%) -->
+<aside aria-labelledby="deliverables-heading" class="w-full lg:w-[40%] bg-surface-container-low border border-outline-variant/60 rounded-xl p-8 shadow-[0_2px_16px_rgba(58,48,42,0.04)]">
+<div class="flex items-center justify-between gap-3 pb-6 mb-6 border-b border-outline-variant/60">
+<h2 class="font-headline text-2xl font-semibold text-on-surface" id="deliverables-heading">Deliverables Checklist</h2>
+<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-primary-fixed text-on-primary-fixed-variant" id="checklist-badge">
+            0 of 3
+          </span>
+</div>
+<ul class="space-y-3 mb-6" id="deliverables-list">
+<li>
+<label class="flex items-center gap-3.5 p-3 rounded-lg bg-surface-container-lowest border border-outline-variant/50 cursor-pointer hover:border-primary/50 transition-colors">
+<input class="deliverable-checkbox h-4 w-4 rounded border-outline text-primary focus:ring-primary/40" type="checkbox"/>
+<span class="deliverable-text text-sm font-medium text-on-surface">Menu page layout</span>
+</label>
+</li>
+<li>
+<label class="flex items-center gap-3.5 p-3 rounded-lg bg-surface-container-lowest border border-outline-variant/50 cursor-pointer hover:border-primary/50 transition-colors">
+<input class="deliverable-checkbox h-4 w-4 rounded border-outline text-primary focus:ring-primary/40" type="checkbox"/>
+<span class="deliverable-text text-sm font-medium text-on-surface">Contact form setup</span>
+</label>
+</li>
+<li>
+<label class="flex items-center gap-3.5 p-3 rounded-lg bg-surface-container-lowest border border-outline-variant/50 cursor-pointer hover:border-primary/50 transition-colors">
+<input class="deliverable-checkbox h-4 w-4 rounded border-outline text-primary focus:ring-primary/40" type="checkbox"/>
+<span class="deliverable-text text-sm font-medium text-on-surface">Mobile responsiveness</span>
+</label>
+</li>
+</ul>
+<!-- Add Item Inline Form (Hidden by default) -->
+<div class="hidden mb-4" id="add-item-form">
+<div class="flex items-center gap-2">
+<input class="flex-1 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm text-on-surface placeholder:text-outline focus:border-primary focus:ring-1 focus:ring-primary" id="new-item-input" placeholder="Enter deliverable..." type="text"/>
+<button class="px-3.5 py-2 rounded-lg bg-primary text-on-primary text-xs font-semibold hover:bg-on-primary-fixed-variant transition-colors" id="confirm-add-btn" type="button">Add</button>
+</div>
+</div>
+<button class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-sm font-semibold text-on-surface hover:border-primary hover:text-primary transition-colors duration-200" id="add-item-btn" type="button">
+          + Add item
+        </button>
+</aside>
+</div>
+</main>
+<script>
+    // Inline editing for Structured Brief fields
+    document.querySelectorAll('.editable-field').forEach((fieldEl) => {
+      const activateEdit = () => {
+        if (fieldEl.querySelector('input')) return;
+        const valueSpan = fieldEl.querySelector('.field-value');
+        const currentText = valueSpan.textContent.trim();
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = currentText;
+        input.className = 'w-full rounded-lg border border-primary bg-surface-container-lowest px-3 py-1.5 text-base font-medium text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30';
+
+        valueSpan.replaceWith(input);
+        input.focus();
+        input.select();
+
+        const commitEdit = () => {
+          const newText = input.value.trim() || currentText;
+          const newSpan = document.createElement('span');
+          newSpan.className = 'field-value text-base font-medium ' + (newText === 'To be confirmed' ? 'text-on-surface-variant' : 'text-on-surface');
+          newSpan.textContent = newText;
+          input.replaceWith(newSpan);
+        };
+
+        input.addEventListener('blur', commitEdit);
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            commitEdit();
+          } else if (e.key === 'Escape') {
+            input.value = currentText;
+            commitEdit();
+          }
+        });
+      };
+
+      fieldEl.addEventListener('click', activateEdit);
+      fieldEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          activateEdit();
+        }
+      });
+    });
+
+    // Timeline "Set date" action
+    const timelineDisplay = document.getElementById('timeline-display');
+    const timelineEditor = document.getElementById('timeline-editor');
+    const timelineValue = document.getElementById('timeline-value');
+    const timelineInput = document.getElementById('timeline-input');
+    const setDateBtn = document.getElementById('set-date-btn');
+    const saveDateBtn = document.getElementById('save-date-btn');
+    const cancelDateBtn = document.getElementById('cancel-date-btn');
+
+    setDateBtn.addEventListener('click', () => {
+      timelineDisplay.classList.add('hidden');
+      timelineEditor.classList.remove('hidden');
+      timelineEditor.classList.add('flex');
+      timelineInput.focus();
+    });
+
+    saveDateBtn.addEventListener('click', () => {
+      if (timelineInput.value) {
+        const dateObj = new Date(timelineInput.value + 'T00:00:00');
+        const formatted = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        timelineValue.textContent = formatted;
+        setDateBtn.textContent = 'Change date';
+      }
+      timelineEditor.classList.add('hidden');
+      timelineEditor.classList.remove('flex');
+      timelineDisplay.classList.remove('hidden');
+    });
+
+    cancelDateBtn.addEventListener('click', () => {
+      timelineEditor.classList.add('hidden');
+      timelineEditor.classList.remove('flex');
+      timelineDisplay.classList.remove('hidden');
+    });
+
+    // Deliverables Checklist logic
+    const deliverablesList = document.getElementById('deliverables-list');
+    const checklistBadge = document.getElementById('checklist-badge');
+    const addItemBtn = document.getElementById('add-item-btn');
+    const addItemForm = document.getElementById('add-item-form');
+    const newItemInput = document.getElementById('new-item-input');
+    const confirmAddBtn = document.getElementById('confirm-add-btn');
+
+    const updateChecklistCount = () => {
+      const checkboxes = deliverablesList.querySelectorAll('.deliverable-checkbox');
+      const checkedCount = Array.from(checkboxes).filter((cb) => cb.checked).length;
+      checklistBadge.textContent = `${checkedCount} of ${checkboxes.length}`;
+
+      checkboxes.forEach((cb) => {
+        const textEl = cb.closest('label').querySelector('.deliverable-text');
+        if (cb.checked) {
+          textEl.classList.add('line-through', 'text-on-surface-variant');
+          textEl.classList.remove('text-on-surface');
+        } else {
+          textEl.classList.remove('line-through', 'text-on-surface-variant');
+          textEl.classList.add('text-on-surface');
+        }
+      });
+    };
+
+    deliverablesList.addEventListener('change', (e) => {
+      if (e.target.classList.contains('deliverable-checkbox')) {
+        updateChecklistCount();
+      }
+    });
+
+    addItemBtn.addEventListener('click', () => {
+      addItemForm.classList.remove('hidden');
+      addItemBtn.classList.add('hidden');
+      newItemInput.focus();
+    });
+
+    const addNewDeliverable = () => {
+      const text = newItemInput.value.trim();
+      if (text) {
+        const li = document.createElement('li');
+        li.innerHTML = `
+          <label class="flex items-center gap-3.5 p-3 rounded-lg bg-surface-container-lowest border border-outline-variant/50 cursor-pointer hover:border-primary/50 transition-colors">
+            <input type="checkbox" class="deliverable-checkbox h-4 w-4 rounded border-outline text-primary focus:ring-primary/40" />
+            <span class="deliverable-text text-sm font-medium text-on-surface"></span>
+          </label>
+        `;
+        li.querySelector('.deliverable-text').textContent = text;
+        deliverablesList.appendChild(li);
+        updateChecklistCount();
+      }
+      newItemInput.value = '';
+      addItemForm.classList.add('hidden');
+      addItemBtn.classList.remove('hidden');
+    };
+
+    confirmAddBtn.addEventListener('click', addNewDeliverable);
+    newItemInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addNewDeliverable();
+      } else if (e.key === 'Escape') {
+        newItemInput.value = '';
+        addItemForm.classList.add('hidden');
+        addItemBtn.classList.remove('hidden');
+      }
+    });
+
+    // Copy Brief button
+    const copyBriefBtn = document.getElementById('copy-brief-btn');
+    const copyBriefLabel = document.getElementById('copy-brief-label');
+    const copyBriefIcon = document.getElementById('copy-brief-icon');
+
+    copyBriefBtn.addEventListener('click', () => {
+      const fields = Array.from(document.querySelectorAll('.editable-field')).map((el) => {
+        const label = el.previousElementSibling.textContent.trim();
+        const val = el.querySelector('.field-value')?.textContent.trim() || '';
+        return `${label}: ${val}`;
+      });
+      const timelineText = `Timeline: ${timelineValue.textContent.trim()}`;
+      const deliverables = Array.from(deliverablesList.querySelectorAll('li')).map((li) => {
+        const checked = li.querySelector('.deliverable-checkbox').checked ? '[x]' : '[ ]';
+        const text = li.querySelector('.deliverable-text').textContent.trim();
+        return `${checked} ${text}`;
+      });
+
+      const summary = `PROJECT BRIEF\n\n${fields.slice(0, 2).join('\n')}\n${timelineText}\n${fields.slice(2).join('\n')}\n\nDELIVERABLES\n${deliverables.join('\n')}`;
+
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(summary).catch(() => {});
+      }
+
+      copyBriefLabel.textContent = 'Copied!';
+      copyBriefIcon.textContent = 'check';
+      setTimeout(() => {
+        copyBriefLabel.textContent = 'Copy Brief';
+        copyBriefIcon.textContent = 'content_copy';
+      }, 2000);
+    });
+  </script>
+</body></html>
