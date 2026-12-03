@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { EB_Garamond, Manrope } from "next/font/google";
 import { AppHeader } from "@/components/AppHeader";
+import { BriefReadyProvider } from "@/components/BriefReadyProvider";
 import "./globals.css";
 
 const ebGaramond = EB_Garamond({
@@ -33,8 +34,10 @@ export default function RootLayout({
       className={`${ebGaramond.variable} ${manrope.variable} h-full antialiased`}
     >
       <body className="min-h-screen flex flex-col bg-surface text-on-surface font-body">
-        <AppHeader />
-        <div className="flex-1 flex flex-col">{children}</div>
+        <BriefReadyProvider>
+          <AppHeader />
+          <div className="flex-1 flex flex-col">{children}</div>
+        </BriefReadyProvider>
       </body>
     </html>
   );
