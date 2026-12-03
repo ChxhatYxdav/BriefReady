@@ -34,9 +34,17 @@ export default function RootLayout({
       className={`${ebGaramond.variable} ${manrope.variable} h-full antialiased`}
     >
       <body className="min-h-screen flex flex-col bg-surface text-on-surface font-body">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-on-primary focus:outline-none"
+        >
+          Skip to main content
+        </a>
         <BriefReadyProvider>
           <AppHeader />
-          <div className="flex-1 flex flex-col">{children}</div>
+          <div id="main-content" tabIndex={-1} className="flex-1 flex flex-col focus:outline-none">
+            {children}
+          </div>
         </BriefReadyProvider>
       </body>
     </html>

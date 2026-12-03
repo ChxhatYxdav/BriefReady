@@ -32,8 +32,8 @@ export function AppHeader() {
 
   return (
     <header className="sticky top-0 z-30 w-full border-b border-outline-variant/60 bg-surface">
-      <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-4 sm:px-8">
-        <div className="flex items-center gap-6 sm:gap-10">
+      <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-8 sm:py-4">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 sm:gap-x-10">
           <Link
             href="/"
             className="font-headline text-2xl font-bold tracking-tight text-on-surface rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -42,7 +42,7 @@ export function AppHeader() {
           </Link>
           <nav
             aria-label="Primary Navigation"
-            className="flex items-center gap-4 sm:gap-8 text-sm"
+            className="flex flex-wrap items-center gap-4 sm:gap-8 text-sm"
           >
             {NAV_ITEMS.map((item) => {
               const isActive = pathname === item.href;
