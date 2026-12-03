@@ -1,0 +1,207 @@
+import {
+  BRIEF_CATEGORIES,
+  CATEGORY_KEYS,
+  TO_BE_CONFIRMED,
+  type BriefCategory,
+  type BriefField,
+  type BriefFieldOrigin,
+  type ChecklistItem,
+  type ChecklistOrigin,
+  type ConflictItem,
+  type VerifiedPoint,
+} from "@/lib/schemas";
+
+const DELIVERABLE_CATEGORIES = new Set<BriefCategory>([
+  "deliverables",
+  "pages",
+  "features",
+]);
+
+function deduplicateStrings(values: string[]): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+
+  for (const val of values) {
+    const trimmed = val.trim();
+    if (!trimmed) {
+      continue;
+    }
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    result.push(trimmed);
+  }
+
+  return result;
+}
+
+function resolveFieldOrigin(points: VerifiedPoint[]): BriefFieldOrigin {
+  if (points.some((p) => p.origin === "client_clarification")) {
+    return "client_clarification";
+  }
+  if (points.some((p) => p.origin === "edited_by_you")) {
+    return "edited_by_you";
+  }
+  return "client_quote";
+}
+
+function resolveChecklistOrigin(point: VerifiedPoint): ChecklistOrigin {
+  if (point.origin === "client_clarification") {
+    return "client_clarification";
+  }
+  if (point.origin === "edited_by_you") {
+    return "edited_by_you";
+  }
+  return "client_quote";
+}
+
+/**
+ * Generates the 11-category Structured Brief strictly from Confirmed points and
+ * resolved conflicts. Unclear, Missing, and unresolved-conflict fields read "To be confirmed".
+ */
+export function generateBriefFields(
+  points: VerifiedPoint[],
+  conflicts: ConflictItem[],
+): BriefField[] {
+  const conflictsByCategory = new Map<BriefCategory, ConflictItem[]>();
+  for (const conflict of conflicts) {
+    const existing = conflictsByCategory.get(conflict.category) ?? [];
+    existing.push(conflict);
+    conflictsByCategory.set(conflict.category, existing);
+  }
+
+  return CATEGORY_KEYS.map((category) => {
+    const meta = BRIEF_CATEGORIES[category];
+    const categoryConflicts = conflictsByCategory.get(category) ?? [];
+
+    // An unresolved conflict blocks confirmed claims for this category.
+    const unresolvedConflict = categoryConflicts.find(
+      (c) => c.resolution === "unresolved",
+    );
+    if (unresolvedConflict) {
+      return {
+        category,
+        label: meta.briefFieldLabel,
+        value: TO_BE_CONFIRMED,
+        origin: "to_be_confirmed",
+        sourcePointIds: [],
+        clarificationNote: null,
+      };
+    }
+
+    // A client clarification on a conflict takes precedence over a user-chosen option.
+    const clarifiedConflict = categoryConflicts.find(
+      (c) => c.resolution === "client_clarification" && c.resolvedValue,
+    );
+    if (clarifiedConflict && clarifiedConflict.resolvedValue) {
+      return {
+        category,
+        label: meta.briefFieldLabel,
+        value: clarifiedConflict.resolvedValue,
+        origin: "client_clarification",
+        sourcePointIds: [],
+        clarificationNote: clarifiedConflict.resolvedValue,
+      };
+    }
+
+    // A user-chosen conflict resolution stays labeled "Chosen by you, confirm with client".
+    const chosenConflict = categoryConflicts.find(
+      (c) =>
+        (c.resolution === "chose_a" || c.resolution === "chose_b") &&
+        c.resolvedValue,
+    );
+    if (chosenConflict && chosenConflict.resolvedValue) {
+      return {
+        category,
+        label: meta.briefFieldLabel,
+        value: chosenConflict.resolvedValue,
+        origin: "chosen_by_you",
+        sourcePointIds: [],
+        clarificationNote: null,
+      };
+    }
+
+    const confirmedPoints = points.filter(
+      (point) =>
+        point.category === category &&
+        point.status === "Confirmed" &&
+        point.value !== null,
+    );
+
+    if (confirmedPoints.length === 0) {
+      return {
+        category,
+        label: meta.briefFieldLabel,
+        value: TO_BE_CONFIRMED,
+        origin: "to_be_confirmed",
+        sourcePointIds: [],
+        clarificationNote: null,
+      };
+    }
+
+    const uniqueValues = deduplicateStrings(
+      confirmedPoints.map((point) => point.value as string),
+    );
+    const origin = resolveFieldOrigin(confirmedPoints);
+    const clarificationPoint = confirmedPoints.find(
+      (p) => p.origin === "client_clarification",
+    );
+
+    return {
+      category,
+      label: meta.briefFieldLabel,
+      value: uniqueValues.join("; "),
+      origin,
+      sourcePointIds: confirmedPoints.map((point) => point.id),
+      clarificationNote: clarificationPoint ? clarificationPoint.value : null,
+    };
+  });
+}
+
+/**
+ * Generates Deliverables Checklist items strictly from Confirmed points in
+ * deliverables, pages, and features. Unclear and Missing items are never included.
+ */
+export function generateDeliverablesChecklist(
+  points: VerifiedPoint[],
+  conflicts: ConflictItem[],
+  createId: () => string,
+): ChecklistItem[] {
+  const unresolvedConflictCategories = new Set(
+    conflicts
+      .filter((c) => c.resolution === "unresolved")
+      .map((c) => c.category),
+  );
+
+  const seen = new Set<string>();
+  const items: ChecklistItem[] = [];
+
+  for (const point of points) {
+    if (
+      point.status !== "Confirmed" ||
+      !DELIVERABLE_CATEGORIES.has(point.category) ||
+      unresolvedConflictCategories.has(point.category) ||
+      !point.value
+    ) {
+      continue;
+    }
+
+    const trimmed = point.value.trim();
+    const key = trimmed.toLowerCase();
+    if (!trimmed || seen.has(key)) {
+      continue;
+    }
+
+    seen.add(key);
+    items.push({
+      id: createId(),
+      text: trimmed,
+      checked: false,
+      origin: resolveChecklistOrigin(point),
+    });
+  }
+
+  return items;
+}
