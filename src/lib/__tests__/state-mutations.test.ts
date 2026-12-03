@@ -93,3 +93,71 @@ describe("state-mutations Change 2 provenance rules", () => {
     expect(updated.checklist[0].origin).toBe("edited_by_you");
   });
 });
+
+
+import {
+  addChecklistItemInState,
+  addQuestionInState,
+  editQuestionInState,
+  removeQuestionInState,
+  toggleChecklistItemInState,
+  updateBriefFieldInState,
+} from "@/lib/state-mutations";
+
+describe("Phase 5 brief, checklist, and question mutations", () => {
+  it("labels user-edited brief fields as edited_by_you and resets blank values to To be confirmed", () => {
+    const initial = runManualAnalysisPipeline("Need a website.", "Manual mode");
+    const edited = updateBriefFieldInState(initial, "budget", "$3,200");
+    const budget = edited.briefFields.find((f) => f.category === "budget");
+    expect(budget?.value).toBe("$3,200");
+    expect(budget?.origin).toBe("edited_by_you");
+
+    const cleared = updateBriefFieldInState(edited, "budget", "   ");
+    const resetBudget = cleared.briefFields.find((f) => f.category === "budget");
+    expect(resetBudget?.value).toBe(TO_BE_CONFIRMED);
+    expect(resetBudget?.origin).toBe("to_be_confirmed");
+  });
+
+  it("adds checklist items labeled added_by_you and toggles checked state", () => {
+    const initial = runManualAnalysisPipeline("Need a website.", "Manual mode");
+    const added = addChecklistItemInState(initial, "Analytics setup");
+    expect(added.checklist).toHaveLength(1);
+    expect(added.checklist[0].origin).toBe("added_by_you");
+    expect(added.checklist[0].checked).toBe(false);
+
+    const toggled = toggleChecklistItemInState(added, added.checklist[0].id);
+    expect(toggled.checklist[0].checked).toBe(true);
+  });
+
+  it("adds questions labeled added_by_you in priority order, edits, and removes them", () => {
+    const initial = runManualAnalysisPipeline("Need a website.", "Manual mode");
+    const added = addQuestionInState(
+      initial,
+      "deliverables",
+      "Should we include source files?",
+    );
+    const custom = added.questions.find(
+      (q) => q.text === "Should we include source files?",
+    );
+    expect(custom).toBeDefined();
+    expect(custom?.origin).toBe("added_by_you");
+    expect(custom?.priorityRank).toBe(1);
+
+    const ranks = added.questions.map((q) => q.priorityRank);
+    expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+
+    const edited = editQuestionInState(
+      added,
+      custom!.id,
+      "Do you need editable Figma files?",
+    );
+    expect(
+      edited.questions.find((q) => q.id === custom!.id)?.origin,
+    ).toBe("edited_by_you");
+
+    const removed = removeQuestionInState(edited, custom!.id);
+    expect(
+      removed.questions.some((q) => q.id === custom!.id),
+    ).toBe(false);
+  });
+});

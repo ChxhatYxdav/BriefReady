@@ -2,12 +2,14 @@ import {
   generateBriefFields,
   generateDeliverablesChecklist,
 } from "@/lib/brief-generator";
+import { sortQuestionsByPriority } from "@/lib/questions-priority";
 import {
   BRIEF_CATEGORIES,
   TO_BE_CONFIRMED,
   type BriefCategory,
   type BriefReadyState,
   type ChecklistItem,
+  type ClientQuestion,
   type PointStatus,
   type VerifiedPoint,
 } from "@/lib/schemas";
@@ -187,6 +189,150 @@ export function addManualPointInState(
     points: nextPoints,
     briefFields: mergeBriefFieldsPreservingClarifications(nextPoints, state),
     checklist: mergeChecklistPreservingUserItems(nextPoints, state),
+    hasUserEdits: true,
+  };
+}
+
+
+/**
+ * Updates a Structured Brief field directly.
+ * User edits are marked "edited_by_you" (or "to_be_confirmed" if cleared)
+ * and never masquerade as client quotes.
+ */
+export function updateBriefFieldInState(
+  state: BriefReadyState,
+  category: BriefCategory,
+  nextValue: string,
+): BriefReadyState {
+  const trimmed = nextValue.trim();
+  const isUnresolved = !trimmed || trimmed === TO_BE_CONFIRMED;
+
+  const briefFields = state.briefFields.map((field) => {
+    if (field.category !== category) {
+      return field;
+    }
+    return {
+      ...field,
+      value: isUnresolved ? TO_BE_CONFIRMED : trimmed,
+      origin: isUnresolved ? ("to_be_confirmed" as const) : ("edited_by_you" as const),
+    };
+  });
+
+  return {
+    ...state,
+    briefFields,
+    hasUserEdits: true,
+  };
+}
+
+export function toggleChecklistItemInState(
+  state: BriefReadyState,
+  itemId: string,
+): BriefReadyState {
+  return {
+    ...state,
+    checklist: state.checklist.map((item) =>
+      item.id === itemId ? { ...item, checked: !item.checked } : item,
+    ),
+    hasUserEdits: true,
+  };
+}
+
+/** Appends a user-created deliverable labeled "Added by you". */
+export function addChecklistItemInState(
+  state: BriefReadyState,
+  text: string,
+): BriefReadyState {
+  const trimmed = text.trim();
+  if (!trimmed) {
+    return state;
+  }
+
+  const newItem: ChecklistItem = {
+    id: `chk-user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    text: trimmed,
+    checked: false,
+    origin: "added_by_you",
+  };
+
+  return {
+    ...state,
+    checklist: [...state.checklist, newItem],
+    hasUserEdits: true,
+  };
+}
+
+export function removeChecklistItemInState(
+  state: BriefReadyState,
+  itemId: string,
+): BriefReadyState {
+  return {
+    ...state,
+    checklist: state.checklist.filter((item) => item.id !== itemId),
+    hasUserEdits: true,
+  };
+}
+
+export function editQuestionInState(
+  state: BriefReadyState,
+  questionId: string,
+  nextText: string,
+): BriefReadyState {
+  const trimmed = nextText.trim();
+  if (!trimmed) {
+    return state;
+  }
+
+  return {
+    ...state,
+    questions: state.questions.map((q) =>
+      q.id === questionId
+        ? { ...q, text: trimmed, origin: "edited_by_you" }
+        : q,
+    ),
+    hasUserEdits: true,
+  };
+}
+
+export function removeQuestionInState(
+  state: BriefReadyState,
+  questionId: string,
+): BriefReadyState {
+  return {
+    ...state,
+    questions: state.questions.filter((q) => q.id !== questionId),
+    hasUserEdits: true,
+  };
+}
+
+/** Adds a custom client question labeled "Added by you" and keeps priority order. */
+export function addQuestionInState(
+  state: BriefReadyState,
+  category: BriefCategory,
+  text: string,
+): BriefReadyState {
+  const trimmed = text.trim();
+  if (!trimmed) {
+    return state;
+  }
+
+  const meta = BRIEF_CATEGORIES[category];
+  const newQuestion: ClientQuestion = {
+    id: `q-user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    category,
+    priority: meta.priorityLabel,
+    priorityRank: meta.priorityRank,
+    text: trimmed,
+    reasonLabel: `${meta.label} clarification`,
+    origin: "added_by_you",
+    linkedConflictId: null,
+    clientAnswer: null,
+    answeredAt: null,
+  };
+
+  return {
+    ...state,
+    questions: sortQuestionsByPriority([...state.questions, newQuestion]),
     hasUserEdits: true,
   };
 }
