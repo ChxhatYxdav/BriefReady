@@ -336,3 +336,144 @@ export function addQuestionInState(
     hasUserEdits: true,
   };
 }
+
+
+/**
+ * Records a client's answer to a question (Improvement 2: Answer and update).
+ * Labels the updated brief field as "client_clarification", resolves any linked
+ * conflict with client confirmation, and never presents the answer as an original quote.
+ */
+export function recordQuestionAnswerInState(
+  state: BriefReadyState,
+  questionId: string,
+  answerText: string,
+): BriefReadyState {
+  const trimmed = answerText.trim();
+  if (!trimmed) {
+    return state;
+  }
+
+  const targetQuestion = state.questions.find((q) => q.id === questionId);
+  if (!targetQuestion) {
+    return state;
+  }
+
+  const nowIso = new Date().toISOString();
+
+  const nextQuestions = state.questions.map((q) =>
+    q.id === questionId
+      ? { ...q, clientAnswer: trimmed, answeredAt: nowIso }
+      : q,
+  );
+
+  const nextConflicts = targetQuestion.linkedConflictId
+    ? state.conflicts.map((conflict) =>
+        conflict.id === targetQuestion.linkedConflictId
+          ? {
+              ...conflict,
+              resolution: "client_clarification" as const,
+              resolvedValue: trimmed,
+            }
+          : conflict,
+      )
+    : state.conflicts;
+
+  const nextBriefFields = state.briefFields.map((field) => {
+    if (field.category !== targetQuestion.category) {
+      return field;
+    }
+    return {
+      ...field,
+      value: trimmed,
+      origin: "client_clarification" as const,
+      clarificationNote: trimmed,
+    };
+  });
+
+  const isDeliverableCategory =
+    targetQuestion.category === "deliverables" ||
+    targetQuestion.category === "pages" ||
+    targetQuestion.category === "features";
+
+  let nextChecklist = state.checklist;
+  if (isDeliverableCategory) {
+    const alreadyExists = state.checklist.some(
+      (item) => item.text.toLowerCase() === trimmed.toLowerCase(),
+    );
+    if (!alreadyExists) {
+      nextChecklist = [
+        ...state.checklist,
+        {
+          id: `chk-clar-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          text: trimmed,
+          checked: false,
+          origin: "client_clarification",
+        },
+      ];
+    }
+  }
+
+  return {
+    ...state,
+    conflicts: nextConflicts,
+    briefFields: nextBriefFields,
+    checklist: nextChecklist,
+    questions: nextQuestions,
+    hasUserEdits: true,
+  };
+}
+
+/**
+ * Resolves or unresolves a detected conflict (Improvement 3 + Change 3).
+ * Choosing Option A or B labels the brief field "chosen_by_you" ("Chosen by you,
+ * confirm with client") and keeps the linked client question open until a client
+ * clarification is recorded. Unresolved conflicts force the brief field to "To be confirmed".
+ */
+export function resolveConflictInState(
+  state: BriefReadyState,
+  conflictId: string,
+  resolution: "unresolved" | "chose_a" | "chose_b",
+): BriefReadyState {
+  const nextConflicts = state.conflicts.map((conflict) => {
+    if (conflict.id !== conflictId) {
+      return conflict;
+    }
+
+    if (resolution === "unresolved") {
+      return {
+        ...conflict,
+        resolution: "unresolved" as const,
+        resolvedValue: null,
+      };
+    }
+
+    const chosenLabel =
+      resolution === "chose_a"
+        ? conflict.optionA.label
+        : conflict.optionB.label;
+
+    return {
+      ...conflict,
+      resolution,
+      resolvedValue: chosenLabel,
+    };
+  });
+
+  const stateWithConflicts: BriefReadyState = {
+    ...state,
+    conflicts: nextConflicts,
+  };
+
+  return {
+    ...stateWithConflicts,
+    briefFields: mergeBriefFieldsPreservingClarifications(
+      state.points,
+      stateWithConflicts,
+    ),
+    checklist: mergeChecklistPreservingUserItems(
+      state.points,
+      stateWithConflicts,
+    ),
+    hasUserEdits: true,
+  };
+}

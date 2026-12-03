@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowRight,
+  Crosshair,
   Info,
   Pencil,
   Plus,
@@ -14,9 +15,14 @@ import { useBriefReady } from "@/components/BriefReadyProvider";
 import { EmptyAnalysisState } from "@/components/EmptyAnalysisState";
 import {
   OriginalRequestPane,
+  type ActiveTraceSpan,
   type FilterStatus,
 } from "@/components/OriginalRequestPane";
-import { PointStatusBadge, ProvenanceBadge } from "@/components/StatusBadge";
+import {
+  ConflictBadge,
+  PointStatusBadge,
+  ProvenanceBadge,
+} from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -26,6 +32,7 @@ import {
   type PointStatus,
   type VerifiedPoint,
 } from "@/lib/schemas";
+import { resolveConflictInState } from "@/lib/state-mutations";
 import { cn } from "@/lib/utils";
 
 interface EditingPointDraft {
@@ -40,11 +47,16 @@ export default function ReviewPage() {
     hydrated,
     state,
     analysisNotice,
+    setState,
     updatePoint,
     addManualPoint,
   } = useBriefReady();
 
   const [filter, setFilter] = React.useState<FilterStatus>("all");
+  const [activePointId, setActivePointId] = React.useState<string | null>(null);
+  const [activeSpan, setActiveSpan] = React.useState<ActiveTraceSpan | null>(
+    null,
+  );
   const [editingDraft, setEditingDraft] =
     React.useState<EditingPointDraft | null>(null);
   const [showAddForm, setShowAddForm] = React.useState(false);
@@ -93,6 +105,18 @@ export default function ReviewPage() {
     points: filteredPoints.filter((p) => p.category === categoryKey),
   })).filter((group) => group.points.length > 0);
 
+  const handleTracePoint = (pointId: string) => {
+    setActiveSpan(null);
+    setActivePointId((prev) => (prev === pointId ? null : pointId));
+  };
+
+  const handleTraceConflictSpan = (span: ActiveTraceSpan) => {
+    setActivePointId(null);
+    setActiveSpan((prev) =>
+      prev && prev.start === span.start && prev.end === span.end ? null : span,
+    );
+  };
+
   const startEditing = (point: VerifiedPoint) => {
     setEditingDraft({
       pointId: point.id,
@@ -113,6 +137,9 @@ export default function ReviewPage() {
       label: editingDraft.label,
       value: editingDraft.status === "Missing" ? null : editingDraft.value,
     });
+    if (activePointId === editingDraft.pointId) {
+      setActivePointId(null);
+    }
     setEditingDraft(null);
   };
 
@@ -155,7 +182,8 @@ export default function ReviewPage() {
           </h1>
           <p className="mt-3 text-base leading-relaxed text-on-surface-variant">
             Confirmed requirements are verified against the client&apos;s exact
-            wording. Unclear wording and missing categories stay separate.
+            wording. Select any point with a quote to trace it in the original
+            request.
           </p>
         </div>
 
@@ -216,10 +244,190 @@ export default function ReviewPage() {
             originalText={state.originalText}
             points={state.points}
             conflicts={state.conflicts}
+            activePointId={activePointId}
+            activeSpan={activeSpan}
           />
         </aside>
 
         <section className="w-full lg:w-[60%]">
+          {state.conflicts.length > 0 && (
+            <section
+              aria-labelledby="conflicts-heading"
+              className="mb-8 space-y-3"
+            >
+              <h2
+                id="conflicts-heading"
+                className="font-headline text-2xl font-semibold text-on-surface"
+              >
+                Conflicts to Resolve ({state.conflicts.length})
+              </h2>
+
+              {state.conflicts.map((conflict) => (
+                <article
+                  key={conflict.id}
+                  className="rounded-xl border border-tertiary/40 bg-surface-container-lowest p-6 sahara-shadow"
+                >
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <ConflictBadge />
+                      <span className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+                        {BRIEF_CATEGORIES[conflict.category].label}
+                      </span>
+                    </div>
+
+                    {conflict.resolution === "chose_a" ||
+                    conflict.resolution === "chose_b" ? (
+                      <ProvenanceBadge origin="chosen_by_you" />
+                    ) : conflict.resolution === "client_clarification" ? (
+                      <ProvenanceBadge origin="client_clarification" />
+                    ) : null}
+                  </div>
+
+                  <p className="mb-4 text-sm font-medium text-on-surface">
+                    {conflict.description}
+                  </p>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div
+                      className={cn(
+                        "rounded-lg border p-3.5 text-sm",
+                        conflict.resolution === "chose_a"
+                          ? "border-primary bg-primary-fixed/40"
+                          : "border-outline-variant/60 bg-surface-container-low",
+                      )}
+                    >
+                      <div className="mb-1 flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-on-surface-variant">
+                          Statement A
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleTraceConflictSpan({
+                              start: conflict.optionA.startIndex,
+                              end: conflict.optionA.endIndex,
+                              kind: "conflict",
+                            })
+                          }
+                          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline cursor-pointer"
+                        >
+                          <Crosshair className="h-3 w-3" aria-hidden="true" />
+                          <span>Trace</span>
+                        </button>
+                      </div>
+                      <p className="font-medium text-on-surface">
+                        {conflict.optionA.label}
+                      </p>
+                      <p className="mt-1 text-xs italic text-on-surface-variant">
+                        &ldquo;{conflict.optionA.quote}&rdquo;
+                      </p>
+                    </div>
+
+                    <div
+                      className={cn(
+                        "rounded-lg border p-3.5 text-sm",
+                        conflict.resolution === "chose_b"
+                          ? "border-primary bg-primary-fixed/40"
+                          : "border-outline-variant/60 bg-surface-container-low",
+                      )}
+                    >
+                      <div className="mb-1 flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-on-surface-variant">
+                          Statement B
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleTraceConflictSpan({
+                              start: conflict.optionB.startIndex,
+                              end: conflict.optionB.endIndex,
+                              kind: "conflict",
+                            })
+                          }
+                          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline cursor-pointer"
+                        >
+                          <Crosshair className="h-3 w-3" aria-hidden="true" />
+                          <span>Trace</span>
+                        </button>
+                      </div>
+                      <p className="font-medium text-on-surface">
+                        {conflict.optionB.label}
+                      </p>
+                      <p className="mt-1 text-xs italic text-on-surface-variant">
+                        &ldquo;{conflict.optionB.quote}&rdquo;
+                      </p>
+                    </div>
+                  </div>
+
+                  {conflict.resolution === "client_clarification" &&
+                  conflict.resolvedValue ? (
+                    <p className="mt-4 text-xs text-on-surface-variant">
+                      Resolved via client clarification:{" "}
+                      <strong className="text-on-surface">
+                        {conflict.resolvedValue}
+                      </strong>
+                    </p>
+                  ) : (
+                    <div className="mt-4 flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={
+                          conflict.resolution === "chose_a"
+                            ? "default"
+                            : "secondary"
+                        }
+                        onClick={() =>
+                          setState((prev) =>
+                            resolveConflictInState(prev, conflict.id, "chose_a"),
+                          )
+                        }
+                      >
+                        Use A (confirm with client)
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={
+                          conflict.resolution === "chose_b"
+                            ? "default"
+                            : "secondary"
+                        }
+                        onClick={() =>
+                          setState((prev) =>
+                            resolveConflictInState(prev, conflict.id, "chose_b"),
+                          )
+                        }
+                      >
+                        Use B (confirm with client)
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={
+                          conflict.resolution === "unresolved"
+                            ? "default"
+                            : "ghost"
+                        }
+                        onClick={() =>
+                          setState((prev) =>
+                            resolveConflictInState(
+                              prev,
+                              conflict.id,
+                              "unresolved",
+                            ),
+                          )
+                        }
+                      >
+                        Keep unresolved (To be confirmed)
+                      </Button>
+                    </div>
+                  )}
+                </article>
+              ))}
+            </section>
+          )}
+
           <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <h2 className="font-headline text-2xl font-semibold text-on-surface">
               Findings{" "}
@@ -395,15 +603,20 @@ export default function ReviewPage() {
                   <div className="space-y-3">
                     {points.map((point) => {
                       const isEditing = editingDraft?.pointId === point.id;
+                      const isTraced = activePointId === point.id;
+                      const canTrace =
+                        point.startIndex !== null && point.endIndex !== null;
 
                       return (
                         <article
                           key={point.id}
                           className={cn(
-                            "rounded-xl border border-outline-variant/60 p-6 sahara-shadow transition-colors",
-                            point.status === "Missing"
-                              ? "bg-surface-container-low"
-                              : "bg-surface-container-lowest",
+                            "rounded-xl border p-6 sahara-shadow transition-colors",
+                            isTraced
+                              ? "border-primary bg-primary-fixed/20"
+                              : point.status === "Missing"
+                                ? "border-outline-variant/60 bg-surface-container-low"
+                                : "border-outline-variant/60 bg-surface-container-lowest",
                           )}
                         >
                           {isEditing && editingDraft ? (
@@ -518,22 +731,47 @@ export default function ReviewPage() {
                                   </h4>
                                 </div>
 
-                                <button
-                                  type="button"
-                                  onClick={() => startEditing(point)}
-                                  aria-label={`Edit ${point.label}`}
-                                  className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-on-surface-variant transition-colors hover:bg-surface-container hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
-                                >
-                                  <Pencil
-                                    className="h-3.5 w-3.5"
-                                    aria-hidden="true"
-                                  />
-                                  <span>
-                                    {point.status === "Missing"
-                                      ? "Fill in"
-                                      : "Edit"}
-                                  </span>
-                                </button>
+                                <div className="flex items-center gap-1.5">
+                                  {canTrace && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleTracePoint(point.id)}
+                                      aria-pressed={isTraced}
+                                      aria-label={`Trace quote for ${point.label}`}
+                                      className={cn(
+                                        "inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer",
+                                        isTraced
+                                          ? "bg-primary text-on-primary"
+                                          : "text-on-surface-variant hover:bg-surface-container hover:text-primary",
+                                      )}
+                                    >
+                                      <Crosshair
+                                        className="h-3.5 w-3.5"
+                                        aria-hidden="true"
+                                      />
+                                      <span>
+                                        {isTraced ? "Tracing" : "Trace"}
+                                      </span>
+                                    </button>
+                                  )}
+
+                                  <button
+                                    type="button"
+                                    onClick={() => startEditing(point)}
+                                    aria-label={`Edit ${point.label}`}
+                                    className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-on-surface-variant transition-colors hover:bg-surface-container hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
+                                  >
+                                    <Pencil
+                                      className="h-3.5 w-3.5"
+                                      aria-hidden="true"
+                                    />
+                                    <span>
+                                      {point.status === "Missing"
+                                        ? "Fill in"
+                                        : "Edit"}
+                                    </span>
+                                  </button>
+                                </div>
                               </div>
 
                               {point.value && point.value !== point.label && (

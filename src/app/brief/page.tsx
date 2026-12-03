@@ -178,6 +178,11 @@ export default function BriefPage() {
                 const isUnresolved =
                   field.origin === "to_be_confirmed" ||
                   field.value === TO_BE_CONFIRMED;
+                const hasUnresolvedConflict = state.conflicts.some(
+                  (c) =>
+                    c.category === field.category &&
+                    c.resolution === "unresolved",
+                );
 
                 return (
                   <div key={field.category} className="py-4 first:pt-0 last:pb-0">
@@ -270,6 +275,19 @@ export default function BriefPage() {
                           </button>
                         )}
                       </div>
+                    )}
+
+                    {hasUnresolvedConflict && (
+                      <p className="mt-1.5 text-xs text-tertiary">
+                        Possible conflict in original request —{" "}
+                        <Link
+                          href="/review"
+                          className="font-semibold underline hover:text-primary"
+                        >
+                          resolve on Review
+                        </Link>
+                        .
+                      </p>
                     )}
                   </div>
                 );

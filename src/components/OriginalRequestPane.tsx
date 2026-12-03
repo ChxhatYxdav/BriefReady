@@ -5,6 +5,12 @@ import { Card } from "@/components/ui/card";
 import type { ConflictItem, PointStatus, VerifiedPoint } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 
+export interface ActiveTraceSpan {
+  start: number;
+  end: number;
+  kind: "confirmed" | "unclear" | "conflict";
+}
+
 interface HighlightSpan {
   start: number;
   end: number;
@@ -23,12 +29,26 @@ function buildTextSegments(
   points: VerifiedPoint[],
   conflicts: ConflictItem[],
   activePointId?: string | null,
+  activeSpan?: ActiveTraceSpan | null,
 ): TextSegment[] {
   if (!originalText) {
     return [];
   }
 
   const candidates: HighlightSpan[] = [];
+
+  if (
+    activeSpan &&
+    activeSpan.start < activeSpan.end &&
+    activeSpan.end <= originalText.length
+  ) {
+    candidates.push({
+      start: activeSpan.start,
+      end: activeSpan.end,
+      kind: activeSpan.kind,
+      isActive: true,
+    });
+  }
 
   for (const point of points) {
     if (
@@ -45,7 +65,7 @@ function buildTextSegments(
       start: point.startIndex,
       end: point.endIndex,
       kind,
-      isActive: activePointId === point.id,
+      isActive: !activeSpan && activePointId === point.id,
     });
   }
 
@@ -65,7 +85,7 @@ function buildTextSegments(
     }
   }
 
-  // Prioritize active span first, then shorter/specific unclear/conflict spans, then startIndex.
+  // Prioritize active traced span first, then conflict/unclear/confirmed, then startIndex.
   candidates.sort((a, b) => {
     if (a.isActive !== b.isActive) {
       return a.isActive ? -1 : 1;
@@ -131,6 +151,7 @@ interface OriginalRequestPaneProps {
   points: VerifiedPoint[];
   conflicts?: ConflictItem[];
   activePointId?: string | null;
+  activeSpan?: ActiveTraceSpan | null;
 }
 
 /**
@@ -142,22 +163,30 @@ export function OriginalRequestPane({
   points,
   conflicts = [],
   activePointId = null,
+  activeSpan = null,
 }: OriginalRequestPaneProps) {
   const segments = React.useMemo(
-    () => buildTextSegments(originalText, points, conflicts, activePointId),
-    [originalText, points, conflicts, activePointId],
+    () =>
+      buildTextSegments(
+        originalText,
+        points,
+        conflicts,
+        activePointId,
+        activeSpan,
+      ),
+    [originalText, points, conflicts, activePointId, activeSpan],
   );
 
   const activeMarkRef = React.useRef<HTMLElement>(null);
 
   React.useEffect(() => {
-    if (activePointId && activeMarkRef.current) {
+    if ((activePointId || activeSpan) && activeMarkRef.current) {
       activeMarkRef.current.scrollIntoView({
         behavior: "smooth",
         block: "center",
       });
     }
-  }, [activePointId]);
+  }, [activePointId, activeSpan]);
 
   return (
     <Card className="p-6 sm:p-8">
@@ -180,10 +209,11 @@ export function OriginalRequestPane({
             <mark
               key={index}
               ref={segment.isActive ? activeMarkRef : undefined}
+              data-active-trace={segment.isActive ? "true" : undefined}
               className={cn(
                 "rounded px-1.5 py-0.5 font-body text-sm font-medium not-italic transition-shadow",
                 MARK_STYLES[segment.kind],
-                segment.isActive && "ring-2 ring-primary ring-offset-1",
+                segment.isActive && "ring-2 ring-primary ring-offset-2",
               )}
             >
               {segment.text}

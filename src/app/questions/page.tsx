@@ -1,10 +1,21 @@
 "use client";
 
 import * as React from "react";
-import { Check, Copy, Lightbulb, Pencil, Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
+import {
+  ArrowRight,
+  Check,
+  Copy,
+  Lightbulb,
+  MessageSquarePlus,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { useBriefReady } from "@/components/BriefReadyProvider";
 import { EmptyAnalysisState } from "@/components/EmptyAnalysisState";
 import { FormatToggle } from "@/components/FormatToggle";
+import { Badge } from "@/components/ui/badge";
 import { ProvenanceBadge } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -20,6 +31,7 @@ import {
 import {
   addQuestionInState,
   editQuestionInState,
+  recordQuestionAnswerInState,
   removeQuestionInState,
 } from "@/lib/state-mutations";
 import { cn } from "@/lib/utils";
@@ -31,6 +43,9 @@ export default function QuestionsPage() {
 
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const [editingText, setEditingText] = React.useState("");
+
+  const [answeringId, setAnsweringId] = React.useState<string | null>(null);
+  const [answerDraft, setAnswerDraft] = React.useState("");
 
   const [showAddForm, setShowAddForm] = React.useState(false);
   const [newCategory, setNewCategory] =
@@ -77,6 +92,18 @@ export default function QuestionsPage() {
     setEditingText("");
   };
 
+  const handleSaveClientAnswer = (e: React.FormEvent, questionId: string) => {
+    e.preventDefault();
+    if (!answerDraft.trim()) {
+      return;
+    }
+    setState((prev) =>
+      recordQuestionAnswerInState(prev, questionId, answerDraft),
+    );
+    setAnsweringId(null);
+    setAnswerDraft("");
+  };
+
   const handleAddQuestion = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newQuestionText.trim()) {
@@ -106,7 +133,8 @@ export default function QuestionsPage() {
           </h1>
           <p className="mt-2.5 text-base text-on-surface-variant">
             Prioritized by scope &amp; deliverables, deadline &amp; budget,
-            content &amp; responsibilities, then design.
+            content &amp; responsibilities, then design. Record client replies
+            below to update the brief.
           </p>
         </div>
 
@@ -129,6 +157,12 @@ export default function QuestionsPage() {
               </>
             )}
           </Button>
+          <Button variant="secondary" asChild>
+            <Link href="/brief">
+              <span>View Brief</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </Button>
         </div>
       </div>
 
@@ -141,6 +175,10 @@ export default function QuestionsPage() {
         <div className="space-y-4">
           {state.questions.map((question) => {
             const isEditing = editingId === question.id;
+            const isAnswering = answeringId === question.id;
+            const linkedConflict = question.linkedConflictId
+              ? state.conflicts.find((c) => c.id === question.linkedConflictId)
+              : null;
 
             return (
               <article
@@ -162,6 +200,13 @@ export default function QuestionsPage() {
                       {question.priority} Priority
                     </span>
                     <ProvenanceBadge origin={question.origin} />
+                    {linkedConflict &&
+                      (linkedConflict.resolution === "chose_a" ||
+                        linkedConflict.resolution === "chose_b") && (
+                        <Badge variant="conflict">
+                          Chosen by you, confirm with client
+                        </Badge>
+                      )}
                   </div>
 
                   <div className="flex items-center gap-1">
@@ -228,7 +273,7 @@ export default function QuestionsPage() {
                   </h2>
                 )}
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <span className="inline-flex items-center gap-1.5 rounded-md border border-outline-variant/50 bg-surface-container-low px-2.5 py-1 text-xs font-medium text-on-surface-variant">
                     <Lightbulb
                       className="h-3.5 w-3.5 text-primary"
@@ -239,7 +284,87 @@ export default function QuestionsPage() {
                       {question.reasonLabel}
                     </span>
                   </span>
+
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setAnsweringId(isAnswering ? null : question.id);
+                      setAnswerDraft(question.clientAnswer ?? "");
+                    }}
+                  >
+                    <MessageSquarePlus
+                      className="h-3.5 w-3.5"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {question.clientAnswer
+                        ? "Update client answer"
+                        : "Record client answer"}
+                    </span>
+                  </Button>
                 </div>
+
+                {question.clientAnswer && !isAnswering && (
+                  <div className="mt-4 rounded-lg border border-outline-variant/60 bg-surface-container-low p-4">
+                    <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                      <Badge variant="neutral">Client clarification</Badge>
+                      <Link
+                        href="/brief"
+                        className="text-xs font-semibold text-primary hover:underline"
+                      >
+                        Updated in Brief →
+                      </Link>
+                    </div>
+                    <p className="text-sm font-medium text-on-surface">
+                      {question.clientAnswer}
+                    </p>
+                  </div>
+                )}
+
+                {isAnswering && (
+                  <form
+                    onSubmit={(e) => handleSaveClientAnswer(e, question.id)}
+                    className="mt-4 space-y-3 rounded-lg border border-outline-variant bg-surface-container-low p-4"
+                  >
+                    <label
+                      htmlFor={`answer-input-${question.id}`}
+                      className="block text-xs font-semibold text-on-surface"
+                    >
+                      Client&apos;s reply (updates{" "}
+                      {BRIEF_CATEGORIES[question.category].briefFieldLabel} as
+                      &ldquo;Client clarification&rdquo;, never as an original
+                      quote)
+                    </label>
+                    <textarea
+                      id={`answer-input-${question.id}`}
+                      rows={2}
+                      required
+                      autoFocus
+                      value={answerDraft}
+                      onChange={(e) => setAnswerDraft(e.target.value)}
+                      placeholder="Type what the client replied..."
+                      className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm text-on-surface placeholder:text-outline focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                    />
+                    <div className="flex justify-end gap-2">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setAnsweringId(null);
+                          setAnswerDraft("");
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                      <Button type="submit" size="sm">
+                        Save &amp; update brief
+                      </Button>
+                    </div>
+                  </form>
+                )}
               </article>
             );
           })}

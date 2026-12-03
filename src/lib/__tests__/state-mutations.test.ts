@@ -161,3 +161,97 @@ describe("Phase 5 brief, checklist, and question mutations", () => {
     ).toBe(false);
   });
 });
+
+
+import { runVerifiedAnalysisPipeline } from "@/lib/analysis-pipeline";
+import {
+  recordQuestionAnswerInState,
+  resolveConflictInState,
+} from "@/lib/state-mutations";
+
+describe("Phase 6 improvements: Answer & Update and Conflict resolution", () => {
+  it("records a client answer as client_clarification in Brief and keeps original request untouched", () => {
+    const request = "Need a modern bakery website quickly.";
+    const initial = runVerifiedAnalysisPipeline(request, {
+      points: [],
+      conflicts: [],
+      questions: [],
+    });
+
+    const deadlineQ = initial.questions.find((q) => q.category === "deadline");
+    expect(deadlineQ).toBeDefined();
+
+    const answered = recordQuestionAnswerInState(
+      initial,
+      deadlineQ!.id,
+      "Launch by November 20 before holiday orders",
+    );
+
+    expect(answered.originalText).toBe(request);
+    const deadlineField = answered.briefFields.find(
+      (f) => f.category === "deadline",
+    );
+    expect(deadlineField?.value).toBe(
+      "Launch by November 20 before holiday orders",
+    );
+    expect(deadlineField?.origin).toBe("client_clarification");
+    expect(
+      answered.questions.find((q) => q.id === deadlineQ!.id)?.clientAnswer,
+    ).toBe("Launch by November 20 before holiday orders");
+  });
+
+  it("labels user-chosen conflict resolution 'chosen_by_you', keeps question open, and upgrades to client_clarification on answer", () => {
+    const request =
+      "Keep it a 1-page site. Also build separate Home, Menu, and Contact pages.";
+    const initial = runVerifiedAnalysisPipeline(request, {
+      points: [],
+      conflicts: [
+        {
+          category: "pages",
+          description: "Scope says both 1-page site and 3 separate pages.",
+          optionA: { label: "1-page site", quote: "1-page site" },
+          optionB: {
+            label: "3 pages (Home, Menu, Contact)",
+            quote: "Home, Menu, and Contact pages",
+          },
+        },
+      ],
+      questions: [],
+    });
+
+    const conflict = initial.conflicts[0];
+    const conflictQuestion = initial.questions.find(
+      (q) => q.linkedConflictId === conflict.id,
+    );
+    expect(conflictQuestion).toBeDefined();
+
+    // Unresolved -> To be confirmed
+    expect(
+      initial.briefFields.find((f) => f.category === "pages")?.value,
+    ).toBe(TO_BE_CONFIRMED);
+
+    // User chooses Option B -> "Chosen by you, confirm with client", question stays open
+    const choseB = resolveConflictInState(initial, conflict.id, "chose_b");
+    const chosenField = choseB.briefFields.find((f) => f.category === "pages");
+    expect(chosenField?.value).toBe("3 pages (Home, Menu, Contact)");
+    expect(chosenField?.origin).toBe("chosen_by_you");
+    expect(
+      choseB.questions.find((q) => q.id === conflictQuestion!.id)?.clientAnswer,
+    ).toBeNull();
+
+    // Client answers the conflict question -> upgrades to client_clarification
+    const clarified = recordQuestionAnswerInState(
+      choseB,
+      conflictQuestion!.id,
+      "Confirmed: 3 separate pages (Home, Menu, Contact)",
+    );
+    const clarifiedField = clarified.briefFields.find(
+      (f) => f.category === "pages",
+    );
+    expect(clarifiedField?.value).toBe(
+      "Confirmed: 3 separate pages (Home, Menu, Contact)",
+    );
+    expect(clarifiedField?.origin).toBe("client_clarification");
+    expect(clarified.conflicts[0].resolution).toBe("client_clarification");
+  });
+});
