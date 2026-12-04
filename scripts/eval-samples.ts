@@ -69,7 +69,11 @@ async function main(): Promise<void> {
   let totalInvented = 0;
   let totalRejected = 0;
 
-  for (const sample of samples) {
+  for (let idx = 0; idx < samples.length; idx += 1) {
+    const sample = samples[idx];
+    if (idx > 0) {
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+    }
     const { state, notice, attempts } = await analyzeRequestWithLlm(
       sample.requestText,
       { config },
