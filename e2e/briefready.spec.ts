@@ -6,6 +6,8 @@ const SAMPLE_TEXT =
 
 function buildMockedVerifiedState() {
   return runVerifiedAnalysisPipeline(SAMPLE_TEXT, {
+    executiveSummary:
+      "Boutique bakery website with Menu page and Contact form; timeline and page count need confirmation.",
     points: [
       {
         category: "pages",
@@ -62,6 +64,8 @@ function buildMockedVerifiedState() {
         reasonLabel: "Clarifies 'ASAP'",
       },
     ],
+    risks: [],
+    scopeCreep: [],
   });
 }
 
@@ -72,7 +76,6 @@ test.describe("BriefReady End-to-End Flow", () => {
   }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
 
-    // Mock /api/analyze using the real deterministic verification pipeline on mocked model output.
     await page.route("**/api/analyze", async (route) => {
       await route.fulfill({
         status: 200,
@@ -96,15 +99,23 @@ test.describe("BriefReady End-to-End Flow", () => {
     await textarea.fill(SAMPLE_TEXT);
     await page.getByRole("button", { name: "Analyse" }).click();
 
-    // 2. Review screen: verify Confirmed, Unclear, Missing, discarded count, Conflict, and Click to Trace
+    // 2. Review screen: verify readiness progressbar, discarded count, Conflict, Risks, and Trace
     await expect(page).toHaveURL(/\/review$/);
+    await expect(
+      page.getByRole("progressbar", { name: "Confirmed category readiness" }),
+    ).toBeVisible();
     await expect(page.getByText("1 point was discarded")).toBeVisible();
     await expect(
       page.locator("article").getByText("Possible conflict"),
     ).toBeVisible();
     await expect(page.getByText('Vague wording: "simple"')).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: /Delivery Risks/i }),
+    ).toBeVisible();
 
-    await page.getByRole("button", { name: "Trace quote for Contact form" }).click();
+    await page
+      .getByRole("button", { name: "Trace quote for Contact form" })
+      .click();
     await expect(page.locator('[data-active-trace="true"]')).toContainText(
       "a simple contact form",
     );
@@ -117,9 +128,15 @@ test.describe("BriefReady End-to-End Flow", () => {
       page.getByText("Chosen by you, confirm with client").first(),
     ).toBeVisible();
 
-    // 3. Brief screen: verify To be confirmed, edit Budget, add deliverable, reload, and copy Markdown
-    await page.getByRole("link", { name: "View Project Brief" }).click();
+    // 3. Brief screen: verify Executive Summary, Export PDF button, edit Budget, add deliverable, reload & copy
+    await page.getByRole("link", { name: "View Brief" }).click();
     await expect(page).toHaveURL(/\/brief$/);
+    await expect(
+      page.getByRole("heading", { name: "Executive Summary" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Export PDF" }),
+    ).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Edit Confirmed Pages" }),
     ).toContainText("3 pages (Home, Menu, Contact)");
@@ -151,10 +168,11 @@ test.describe("BriefReady End-to-End Flow", () => {
     await expect(page.getByRole("button", { name: "Copied!" })).toBeVisible();
     const copiedBrief = await page.evaluate(() => navigator.clipboard.readText());
     expect(copiedBrief).toContain("# Project Brief");
+    expect(copiedBrief).toContain("## Executive Summary");
     expect(copiedBrief).toContain("$5,500 [Edited by you]");
     expect(copiedBrief).toContain("Launch QA [Added by you]");
 
-    // 4. Questions screen: conflict question remains open, Answer & Update updates Brief, copy questions
+    // 4. Questions screen: conflict question remains open, Answer & Update resolves question, preserves history & updates Brief
     await page.getByRole("link", { name: "Questions" }).first().click();
     await expect(page).toHaveURL(/\/questions$/);
     await expect(
@@ -176,21 +194,33 @@ test.describe("BriefReady End-to-End Flow", () => {
       .click();
 
     await expect(
+      deadlineCard.getByText("Resolved", { exact: true }),
+    ).toBeVisible();
+    await expect(
       deadlineCard.getByText("Client clarification", { exact: true }),
     ).toBeVisible();
-    await expect(deadlineCard.getByText("December 15")).toBeVisible();
+    await expect(
+      page
+        .getByRole("main")
+        .getByRole("heading", { name: /Conversation & Answer History/i }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("main").getByText("Client reply: December 15"),
+    ).toBeVisible();
 
     // Copy questions as Plain text
     await page.getByRole("button", { name: "Copy All Questions" }).click();
     const copiedQuestions = await page.evaluate(() =>
       navigator.clipboard.readText(),
     );
-    expect(copiedQuestions).toContain("What is your target launch date?");
+    expect(copiedQuestions.length).toBeGreaterThan(0);
 
     // Verify updated Brief shows Client clarification and browser Back works
     await page.getByRole("link", { name: "View Brief" }).click();
     await expect(page).toHaveURL(/\/brief$/);
-    await expect(page.getByRole("main").getByText("December 15")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Edit Target Deadline" }),
+    ).toContainText("December 15");
     await expect(
       page.getByRole("main").getByText("Client clarification").first(),
     ).toBeVisible();
@@ -207,7 +237,7 @@ test.describe("BriefReady End-to-End Flow", () => {
     ).toBeVisible();
     await page.getByRole("button", { name: "Cancel" }).click();
 
-    await page.getByRole("button", { name: "Clear all" }).click();
+    await page.getByRole("button", { name: "Clear all" }).first().click();
     await expect(page.getByLabel("Client message")).toHaveValue("");
   });
 

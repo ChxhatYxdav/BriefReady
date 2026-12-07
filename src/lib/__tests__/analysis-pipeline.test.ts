@@ -7,11 +7,12 @@ import { generateBriefFields } from "@/lib/brief-generator";
 import { CATEGORY_KEYS, TO_BE_CONFIRMED } from "@/lib/schemas";
 
 describe("runVerifiedAnalysisPipeline", () => {
-  it("discards invented quotes, tracks discarded count, and never leaks Unclear or Missing into the brief", () => {
+  it("discards invented quotes, tracks discarded count, and never leaks Partially Specified or Missing into the brief", () => {
     const request =
       "We need a Menu page and maybe online ordering later. Need it soon.";
 
     const state = runVerifiedAnalysisPipeline(request, {
+      executiveSummary: "",
       points: [
         {
           category: "pages",
@@ -24,7 +25,7 @@ describe("runVerifiedAnalysisPipeline", () => {
         },
         {
           category: "features",
-          status: "Unclear",
+          status: "Partially Specified",
           label: "Online ordering",
           value: "Maybe online ordering later",
           quote: "maybe online ordering later",
@@ -36,7 +37,7 @@ describe("runVerifiedAnalysisPipeline", () => {
           status: "Confirmed",
           label: "Budget",
           value: "$5,000 fixed",
-          quote: "Our budget is $5,000 fixed", // Invented quote!
+          quote: "Our budget is $5,000 fixed",
           reason: "Model hallucinated budget.",
           dependsOnVagueWord: false,
         },
@@ -45,18 +46,19 @@ describe("runVerifiedAnalysisPipeline", () => {
           status: "Confirmed",
           label: "Launch in 2 weeks",
           value: "2 weeks",
-          quote: "Launch in two weeks", // Invented quote!
+          quote: "Launch in two weeks",
           reason: "Model hallucinated deadline.",
           dependsOnVagueWord: false,
         },
       ],
       conflicts: [],
       questions: [],
+      risks: [],
+      scopeCreep: [],
     });
 
     expect(state.discardedQuotesCount).toBe(2);
 
-    // Budget and deadline must NOT contain hallucinated facts.
     const budgetField = state.briefFields.find((f) => f.category === "budget");
     const deadlineField = state.briefFields.find(
       (f) => f.category === "deadline",
@@ -71,10 +73,8 @@ describe("runVerifiedAnalysisPipeline", () => {
     expect(featuresField?.value).toBe(TO_BE_CONFIRMED);
     expect(pagesField?.value).toBe("Menu page");
 
-    // Checklist only includes Confirmed deliverables/pages/features.
     expect(state.checklist.map((item) => item.text)).toEqual(["Menu page"]);
 
-    // Every uncovered category from the fixed 11-category list is marked Missing with null quote and value.
     const missingCategories = state.points
       .filter((p) => p.status === "Missing")
       .map((p) => p.category);
@@ -88,7 +88,6 @@ describe("runVerifiedAnalysisPipeline", () => {
       expect(missingPoint.value).toBeNull();
     }
 
-    // All 11 categories are represented in briefFields.
     expect(state.briefFields.map((f) => f.category)).toEqual([...CATEGORY_KEYS]);
   });
 
@@ -97,6 +96,7 @@ describe("runVerifiedAnalysisPipeline", () => {
       "We need a 1-page landing site. Also include Home, Menu, About, Gallery, and Contact pages.";
 
     const state = runVerifiedAnalysisPipeline(request, {
+      executiveSummary: "",
       points: [
         {
           category: "pages",
@@ -120,7 +120,8 @@ describe("runVerifiedAnalysisPipeline", () => {
       conflicts: [
         {
           category: "pages",
-          description: "Request asks for both a 1-page site and 5 separate pages.",
+          description:
+            "Request asks for both a 1-page site and 5 separate pages.",
           optionA: {
             label: "1-page landing site",
             quote: "1-page landing site",
@@ -138,17 +139,17 @@ describe("runVerifiedAnalysisPipeline", () => {
         },
       ],
       questions: [],
+      risks: [],
+      scopeCreep: [],
     });
 
     expect(state.conflicts).toHaveLength(1);
     expect(state.discardedQuotesCount).toBe(1);
 
-    // While conflict is unresolved, brief field for pages MUST read "To be confirmed".
     const unresolvedPages = state.briefFields.find((f) => f.category === "pages");
     expect(unresolvedPages?.value).toBe(TO_BE_CONFIRMED);
     expect(state.checklist).toHaveLength(0);
 
-    // When user chooses option A, field is labeled "chosen_by_you" (confirm with client).
     const chosenConflicts = state.conflicts.map((c) => ({
       ...c,
       resolution: "chose_a" as const,
@@ -163,9 +164,12 @@ describe("runVerifiedAnalysisPipeline", () => {
   it("orders client questions by priority: scope -> deadline/budget -> content/responsibilities -> design", () => {
     const request = "Build a modern website.";
     const state = runVerifiedAnalysisPipeline(request, {
+      executiveSummary: "",
       points: [],
       conflicts: [],
       questions: [],
+      risks: [],
+      scopeCreep: [],
     });
 
     const ranks = state.questions.map((q) => q.priorityRank);
@@ -174,18 +178,21 @@ describe("runVerifiedAnalysisPipeline", () => {
     expect(ranks[0]).toBe(1);
   });
 
-  it("runs manual mode deterministically without any LLM call", () => {
-    const request = "Need a modern, simple site built quickly, etc.";
+  it("runs manual mode deterministically and extracts labeled cues cleanly", () => {
+    const request =
+      "Need a modern, simple site built quickly, etc.\n- Budget: $4,000\n- Deadline: Nov 20";
     const state = runManualAnalysisPipeline(request, "API key not configured");
 
     expect(state.mode).toBe("manual");
     expect(state.originalText).toBe(request);
-    const flagged = state.points
-      .filter((p) => p.origin === "vague_flag")
-      .map((p) => p.quote);
-    expect(flagged).toEqual(["modern", "simple", "quickly", "etc"]);
-    expect(state.briefFields.every((f) => f.value === TO_BE_CONFIRMED)).toBe(
-      true,
-    );
+    expect(
+      state.points.find((p) => p.category === "budget")?.status,
+    ).toBe("Confirmed");
+    expect(
+      state.points.find((p) => p.category === "deadline")?.status,
+    ).toBe("Confirmed");
+    expect(
+      state.briefFields.find((f) => f.category === "budget")?.value,
+    ).toBe("$4,000");
   });
 });

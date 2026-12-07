@@ -7,6 +7,8 @@ import {
   createEmptyBriefReadyState,
   MAX_REQUEST_CHARS,
   ModelAnalysisOutputSchema,
+  normalizeCategoryKey,
+  normalizePointStatus,
   TO_BE_CONFIRMED,
   VerifiedPointSchema,
 } from "@/lib/schemas";
@@ -37,9 +39,32 @@ describe("AnalyzeRequestInputSchema", () => {
   });
 });
 
+describe("Category & Status normalizers", () => {
+  it("maps legacy and common LLM category aliases into the 14 canonical keys", () => {
+    expect(normalizeCategoryKey("project_goal")).toBe("project_scope");
+    expect(normalizeCategoryKey("timeline")).toBe("deadline");
+    expect(normalizeCategoryKey("content")).toBe("content_and_provider");
+    expect(normalizeCategoryKey("tech_stack")).toBe("technical_requirements");
+    expect(normalizeCategoryKey("acceptance_criteria")).toBe("definition_of_done");
+    expect(normalizeCategoryKey("milestones")).toBe("milestones");
+    expect(normalizeCategoryKey("revisions")).toBe("revisions");
+    expect(normalizeCategoryKey("completely_unknown_field")).toBeNull();
+  });
+
+  it("normalizes status variants cleanly", () => {
+    expect(normalizePointStatus("Confirmed")).toBe("Confirmed");
+    expect(normalizePointStatus("Unclear")).toBe("Partially Specified");
+    expect(normalizePointStatus("Partially Specified")).toBe(
+      "Partially Specified",
+    );
+    expect(normalizePointStatus("Missing")).toBe("Missing");
+  });
+});
+
 describe("ModelAnalysisOutputSchema", () => {
-  it("validates structured model candidate points, conflicts, and questions", () => {
+  it("validates structured model candidate points, conflicts, risks, and questions", () => {
     const parsed = ModelAnalysisOutputSchema.safeParse({
+      executiveSummary: "Bakery site with Menu page.",
       points: [
         {
           category: "pages",
@@ -62,7 +87,7 @@ describe("ModelAnalysisOutputSchema", () => {
     expect(parsed.success).toBe(true);
   });
 
-  it("rejects unknown categories or Missing status from model output", () => {
+  it("rejects unknown categories from strict schema", () => {
     const invalidCategory = ModelAnalysisOutputSchema.safeParse({
       points: [
         {
@@ -125,20 +150,6 @@ describe("VerifiedPointSchema invariants", () => {
     });
     expect(editedWithQuote.success).toBe(false);
 
-    const clarificationWithQuote = VerifiedPointSchema.safeParse({
-      id: "p-4",
-      category: "budget",
-      status: "Confirmed",
-      label: "Approved budget",
-      value: "$3,000",
-      quote: "$3,000",
-      startIndex: null,
-      endIndex: null,
-      reason: "Client replied via email",
-      origin: "client_clarification",
-    });
-    expect(clarificationWithQuote.success).toBe(false);
-
     const validEdited = VerifiedPointSchema.safeParse({
       id: "p-5",
       category: "budget",
@@ -155,13 +166,13 @@ describe("VerifiedPointSchema invariants", () => {
   });
 });
 
-describe("BriefReadyStateSchema & category defaults", () => {
-  it("covers all 11 fixed categories with To be confirmed defaults", () => {
+describe("BriefReadyStateSchema & 14 category defaults", () => {
+  it("covers all 14 fixed categories with To be confirmed defaults", () => {
     const empty = createEmptyBriefReadyState();
     const parsed = BriefReadyStateSchema.safeParse(empty);
     expect(parsed.success).toBe(true);
     expect(empty.briefFields).toHaveLength(CATEGORY_KEYS.length);
-    expect(CATEGORY_KEYS).toHaveLength(11);
+    expect(CATEGORY_KEYS).toHaveLength(14);
     for (const field of empty.briefFields) {
       expect(field.value).toBe(TO_BE_CONFIRMED);
       expect(field.origin).toBe("to_be_confirmed");

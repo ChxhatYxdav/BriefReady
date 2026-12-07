@@ -7,23 +7,32 @@ import {
   Check,
   Clock,
   Copy,
+  FileDown,
+  HelpCircle,
   Pencil,
   Plus,
+  ShieldAlert,
   Trash2,
 } from "lucide-react";
 import { useBriefReady } from "@/components/BriefReadyProvider";
 import { EmptyAnalysisState } from "@/components/EmptyAnalysisState";
 import { FormatToggle } from "@/components/FormatToggle";
 import { ProvenanceBadge } from "@/components/StatusBadge";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { formatBriefExport, type CopyFormat } from "@/lib/export-formatters";
-import { TO_BE_CONFIRMED, type BriefCategory } from "@/lib/schemas";
+import {
+  BRIEF_CATEGORIES,
+  TO_BE_CONFIRMED,
+  type BriefCategory,
+} from "@/lib/schemas";
 import {
   addChecklistItemInState,
   removeChecklistItemInState,
   toggleChecklistItemInState,
   updateBriefFieldInState,
+  updateExecutiveSummaryInState,
 } from "@/lib/state-mutations";
 import { cn } from "@/lib/utils";
 
@@ -31,6 +40,9 @@ export default function BriefPage() {
   const { hydrated, state, setState } = useBriefReady();
   const [copyFormat, setCopyFormat] = React.useState<CopyFormat>("markdown");
   const [copied, setCopied] = React.useState(false);
+
+  const [editingExec, setEditingExec] = React.useState(false);
+  const [execDraft, setExecDraft] = React.useState("");
 
   const [editingCategory, setEditingCategory] =
     React.useState<BriefCategory | null>(null);
@@ -43,7 +55,7 @@ export default function BriefPage() {
 
   if (!hydrated) {
     return (
-      <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-10 sm:px-8">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8 md:px-10 md:py-12">
         <p className="text-sm text-on-surface-variant">Loading project brief…</p>
       </main>
     );
@@ -59,6 +71,7 @@ export default function BriefPage() {
   }
 
   const checkedCount = state.checklist.filter((item) => item.checked).length;
+  const openQuestions = state.questions.filter((q) => !q.resolved);
 
   const handleCopyBrief = async () => {
     const exported = formatBriefExport(state, copyFormat);
@@ -73,6 +86,12 @@ export default function BriefPage() {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const handleExportPdf = () => {
+    if (typeof window !== "undefined" && typeof window.print === "function") {
+      window.print();
+    }
+  };
+
   const startFieldEdit = (category: BriefCategory, currentValue: string) => {
     setEditingCategory(category);
     setEditingValue(currentValue === TO_BE_CONFIRMED ? "" : currentValue);
@@ -82,6 +101,13 @@ export default function BriefPage() {
     setState((prev) => updateBriefFieldInState(prev, category, editingValue));
     setEditingCategory(null);
     setEditingValue("");
+  };
+
+  const commitExecEdit = () => {
+    if (execDraft.trim()) {
+      setState((prev) => updateExecutiveSummaryInState(prev, execDraft));
+    }
+    setEditingExec(false);
   };
 
   const handleSaveDate = () => {
@@ -109,23 +135,22 @@ export default function BriefPage() {
   };
 
   return (
-    <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-10 sm:px-8">
-      <div className="mb-10 flex flex-col justify-between gap-6 border-b border-outline-variant/60 pb-8 md:flex-row md:items-end">
+    <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8 md:px-10 md:py-12">
+      <div className="mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-primary">
-            STEP 3 OF 4 · PROJECT SCOPE &amp; ALIGNMENT
-          </p>
-          <h1 className="font-headline text-4xl font-semibold tracking-tight text-on-surface md:text-5xl">
-            Project Brief
+          <span className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-primary-fixed px-3 py-1 text-xs font-semibold uppercase tracking-wider text-primary">
+            Step 3 · Scope Document
+          </span>
+          <h1 className="font-headline text-3xl font-bold tracking-tight text-on-surface leading-[1.15] md:text-4xl mb-2">
+            Structured Project Brief
           </h1>
-          <p className="mt-3 max-w-2xl text-base leading-relaxed text-on-surface-variant">
-            Generated strictly from confirmed points. Anything unclear or missing
-            stays marked &ldquo;To be confirmed&rdquo; until you or the client
-            resolves it.
+          <p className="text-sm text-on-surface-variant md:text-base">
+            Click any field on the left to edit inline. Track deliverables on
+            the right.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
+        <div className="no-print flex flex-wrap items-center gap-3 shrink-0">
           <FormatToggle
             value={copyFormat}
             onChange={setCopyFormat}
@@ -144,6 +169,10 @@ export default function BriefPage() {
               </>
             )}
           </Button>
+          <Button type="button" variant="secondary" onClick={handleExportPdf}>
+            <FileDown className="h-4 w-4" aria-hidden="true" />
+            <span>Export PDF</span>
+          </Button>
           <Button variant="secondary" asChild>
             <Link href="/questions">
               <span>Questions</span>
@@ -153,26 +182,80 @@ export default function BriefPage() {
         </div>
       </div>
 
-      <div className="flex flex-col items-start gap-8 lg:flex-row">
+      {/* Executive Summary Card */}
+      <Card className="mb-8 p-6 md:p-7">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-headline text-xl font-bold text-on-surface">
+              Executive Summary
+            </h2>
+            <ProvenanceBadge origin={state.executiveSummaryOrigin} />
+          </div>
+          {!editingExec && (
+            <button
+              type="button"
+              onClick={() => {
+                setExecDraft(state.executiveSummary);
+                setEditingExec(true);
+              }}
+              className="no-print inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary-fixed/40 cursor-pointer"
+            >
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Edit summary</span>
+            </button>
+          )}
+        </div>
+
+        {editingExec ? (
+          <div className="space-y-2">
+            <textarea
+              rows={3}
+              aria-label="Edit Executive Summary"
+              autoFocus
+              value={execDraft}
+              onChange={(e) => setExecDraft(e.target.value)}
+              className="w-full rounded-lg border border-primary bg-surface-container-lowest px-3 py-2 text-sm leading-relaxed text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20"
+            />
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setEditingExec(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="button" size="sm" onClick={commitExecEdit}>
+                Save
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <p className="text-sm md:text-base leading-relaxed text-on-surface-variant">
+            {state.executiveSummary || TO_BE_CONFIRMED}
+          </p>
+        )}
+      </Card>
+
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
         <section
           aria-labelledby="structured-brief-heading"
-          className="w-full lg:w-[60%]"
+          className="lg:col-span-7"
         >
-          <Card className="p-6 sm:p-8">
-            <div className="mb-6 flex flex-wrap items-baseline justify-between gap-2 border-b border-outline-variant/60 pb-5">
+          <Card className="p-6 md:p-8 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant/50 pb-3">
               <h2
                 id="structured-brief-heading"
-                className="font-headline text-2xl font-semibold text-on-surface"
+                className="font-headline text-xl font-bold text-on-surface"
               >
-                Structured Brief
+                Project Summary
               </h2>
-              <span className="inline-flex items-center gap-1.5 text-xs text-on-surface-variant">
-                <Pencil className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                Tap any field to edit
+              <span className="no-print rounded-full bg-primary-fixed px-2.5 py-0.5 text-xs font-medium text-primary">
+                Click any value to edit
               </span>
             </div>
 
-            <div className="divide-y divide-outline-variant/40">
+            <div className="space-y-5">
               {state.briefFields.map((field) => {
                 const isEditing = editingCategory === field.category;
                 const isUnresolved =
@@ -185,9 +268,9 @@ export default function BriefPage() {
                 );
 
                 return (
-                  <div key={field.category} className="py-4 first:pt-0 last:pb-0">
-                    <div className="mb-1.5 flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-semibold text-on-surface-variant">
+                  <div key={field.category}>
+                    <div className="mb-1 flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-bold uppercase tracking-wider text-primary">
                         {field.label}
                       </span>
                       <ProvenanceBadge origin={field.origin} />
@@ -212,7 +295,7 @@ export default function BriefPage() {
                             }
                           }}
                           placeholder="Leave blank to reset to To be confirmed"
-                          className="w-full rounded-lg border border-primary bg-surface-container-lowest px-3 py-2 text-base font-medium text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30"
+                          className="w-full rounded-lg border border-primary bg-surface-container-lowest px-3 py-2 text-sm md:text-base text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20"
                         />
                         <p className="text-xs text-on-surface-variant">
                           Saved edits are labeled &ldquo;Edited by you&rdquo;.
@@ -225,7 +308,7 @@ export default function BriefPage() {
                           aria-label="Select launch date"
                           value={dateInput}
                           onChange={(e) => setDateInput(e.target.value)}
-                          className="rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-1.5 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                          className="rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-1.5 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                         />
                         <Button type="button" size="sm" onClick={handleSaveDate}>
                           Save
@@ -247,20 +330,20 @@ export default function BriefPage() {
                             startFieldEdit(field.category, field.value)
                           }
                           aria-label={`Edit ${field.label}`}
-                          className="group -mx-3 flex flex-1 items-center justify-between gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
+                          className="group -mx-2.5 flex flex-1 items-center justify-between gap-3 rounded-lg p-2.5 text-left transition-colors hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
                         >
                           {isUnresolved ? (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary-container px-3 py-1 text-xs font-semibold text-on-secondary-container">
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">
                               <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                               <span>{TO_BE_CONFIRMED}</span>
                             </span>
                           ) : (
-                            <span className="text-base font-medium text-on-surface">
+                            <span className="text-sm md:text-base text-on-surface">
                               {field.value}
                             </span>
                           )}
                           <Pencil
-                            className="h-4 w-4 shrink-0 text-outline opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+                            className="no-print h-4 w-4 shrink-0 text-outline opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
                             aria-hidden="true"
                           />
                         </button>
@@ -269,7 +352,7 @@ export default function BriefPage() {
                           <button
                             type="button"
                             onClick={() => setShowDatePicker(true)}
-                            className="text-xs font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded cursor-pointer"
+                            className="no-print text-xs font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded cursor-pointer"
                           >
                             {isUnresolved ? "Set date" : "Change date"}
                           </button>
@@ -278,8 +361,8 @@ export default function BriefPage() {
                     )}
 
                     {hasUnresolvedConflict && (
-                      <p className="mt-1.5 text-xs text-tertiary">
-                        Possible conflict in original request —{" "}
+                      <p className="mt-1 text-xs font-medium text-secondary">
+                        Contradiction unresolved —{" "}
                         <Link
                           href="/review"
                           className="font-semibold underline hover:text-primary"
@@ -296,119 +379,177 @@ export default function BriefPage() {
           </Card>
         </section>
 
-        <aside
-          aria-labelledby="deliverables-heading"
-          className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-low p-6 sm:p-8 sahara-shadow lg:w-[40%]"
-        >
-          <div className="mb-6 flex items-center justify-between gap-3 border-b border-outline-variant/60 pb-5">
-            <h2
-              id="deliverables-heading"
-              className="font-headline text-2xl font-semibold text-on-surface"
-            >
-              Deliverables Checklist
-            </h2>
-            <span className="inline-flex items-center rounded-full bg-primary-fixed px-2.5 py-1 text-xs font-semibold text-on-primary-fixed-variant">
-              {checkedCount} of {state.checklist.length}
-            </span>
-          </div>
+        <aside className="lg:col-span-5 space-y-6">
+          <Card className="p-6 md:p-7">
+            <div className="mb-4 flex items-center justify-between gap-3 border-b border-outline-variant/50 pb-3">
+              <h2
+                id="deliverables-heading"
+                className="font-headline text-xl font-bold text-on-surface"
+              >
+                Deliverables Checklist
+              </h2>
+              <span className="rounded-full bg-primary-fixed px-2.5 py-1 text-xs font-bold tabular-nums text-primary">
+                {checkedCount} of {state.checklist.length}
+              </span>
+            </div>
 
-          {state.checklist.length === 0 ? (
-            <p className="mb-6 rounded-lg border border-outline-variant/50 bg-surface-container-lowest p-4 text-sm text-on-surface-variant">
-              No confirmed deliverables yet. Confirm scope items on Review or add
-              one below.
-            </p>
-          ) : (
-            <ul className="mb-6 space-y-3">
-              {state.checklist.map((item) => (
-                <li
-                  key={item.id}
-                  className="flex items-start justify-between gap-2 rounded-lg border border-outline-variant/50 bg-surface-container-lowest p-3 transition-colors hover:border-primary/50"
-                >
-                  <label className="flex flex-1 cursor-pointer items-start gap-3">
-                    <input
-                      type="checkbox"
-                      checked={item.checked}
-                      onChange={() =>
+            {state.checklist.length === 0 ? (
+              <p className="mb-5 rounded-lg border border-outline-variant/50 bg-surface-container-low p-4 text-sm text-on-surface-variant">
+                No confirmed deliverables yet. Confirm scope items on Review or
+                add one below.
+              </p>
+            ) : (
+              <ul className="mb-5 space-y-3">
+                {state.checklist.map((item) => (
+                  <li
+                    key={item.id}
+                    className="flex items-start justify-between gap-2"
+                  >
+                    <label className="flex flex-1 cursor-pointer items-start gap-3">
+                      <input
+                        type="checkbox"
+                        checked={item.checked}
+                        onChange={() =>
+                          setState((prev) =>
+                            toggleChecklistItemInState(prev, item.id),
+                          )
+                        }
+                        className="mt-0.5 h-4 w-4 rounded border-outline-variant text-primary accent-primary focus:ring-primary"
+                      />
+                      <span className="space-y-1">
+                        <span
+                          className={cn(
+                            "block text-sm",
+                            item.checked
+                              ? "line-through text-on-surface-variant"
+                              : "text-on-surface",
+                          )}
+                        >
+                          {item.text}
+                        </span>
+                        <ProvenanceBadge origin={item.origin} />
+                      </span>
+                    </label>
+
+                    <button
+                      type="button"
+                      aria-label={`Remove ${item.text}`}
+                      onClick={() =>
                         setState((prev) =>
-                          toggleChecklistItemInState(prev, item.id),
+                          removeChecklistItemInState(prev, item.id),
                         )
                       }
-                      className="mt-0.5 h-4 w-4 rounded border-outline text-primary accent-primary focus:ring-primary/40"
-                    />
-                    <span className="space-y-1">
-                      <span
-                        className={cn(
-                          "block text-sm font-medium",
-                          item.checked
-                            ? "line-through text-on-surface-variant"
-                            : "text-on-surface",
-                        )}
-                      >
-                        {item.text}
-                      </span>
-                      <ProvenanceBadge origin={item.origin} />
-                    </span>
-                  </label>
+                      className="no-print rounded p-1 text-on-surface-variant hover:bg-error-container/50 hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
 
-                  <button
+            {showAddDeliverable ? (
+              <form onSubmit={handleAddDeliverable} className="no-print space-y-2">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    aria-label="New deliverable"
+                    autoFocus
+                    value={newDeliverableText}
+                    onChange={(e) => setNewDeliverableText(e.target.value)}
+                    placeholder="Enter deliverable..."
+                    className="flex-1 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm text-on-surface placeholder:text-outline focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  />
+                  <Button type="submit" size="sm">
+                    Add
+                  </Button>
+                  <Button
                     type="button"
-                    aria-label={`Remove ${item.text}`}
-                    onClick={() =>
-                      setState((prev) =>
-                        removeChecklistItemInState(prev, item.id),
-                      )
-                    }
-                    className="rounded p-1 text-on-surface-variant hover:bg-error-container/50 hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setShowAddDeliverable(false);
+                      setNewDeliverableText("");
+                    }}
                   >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+                    Cancel
+                  </Button>
+                </div>
+                <p className="text-xs text-on-surface-variant">
+                  New items are labeled &ldquo;Added by you&rdquo;.
+                </p>
+              </form>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowAddDeliverable(true)}
+                className="no-print inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:text-on-primary-fixed-variant transition-colors cursor-pointer"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>+ Add item</span>
+              </button>
+            )}
+          </Card>
 
-          {showAddDeliverable ? (
-            <form onSubmit={handleAddDeliverable} className="space-y-2">
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  aria-label="New deliverable"
-                  autoFocus
-                  value={newDeliverableText}
-                  onChange={(e) => setNewDeliverableText(e.target.value)}
-                  placeholder="Enter deliverable..."
-                  className="flex-1 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm text-on-surface placeholder:text-outline focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                />
-                <Button type="submit" size="sm">
-                  Add
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setShowAddDeliverable(false);
-                    setNewDeliverableText("");
-                  }}
-                >
-                  Cancel
-                </Button>
+          <Card className="p-6 md:p-7">
+            <h2 className="mb-4 font-headline text-xl font-bold text-on-surface">
+              Risks &amp; Unresolved Questions
+            </h2>
+
+            {state.risks.length > 0 && (
+              <div className="mb-5 space-y-2">
+                <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-secondary">
+                  <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Risks ({state.risks.length})</span>
+                </p>
+                <ul className="space-y-2">
+                  {state.risks.map((r) => (
+                    <li
+                      key={r.id}
+                      className="rounded-lg bg-surface-container-low p-3 text-xs"
+                    >
+                      <div className="mb-1 flex items-center gap-2">
+                        <Badge
+                          variant={
+                            r.severity === "High" ? "conflict" : "unclear"
+                          }
+                        >
+                          {r.severity}
+                        </Badge>
+                        <span className="font-semibold text-on-surface">
+                          {r.title}
+                        </span>
+                      </div>
+                      <p className="text-on-surface-variant">{r.whyItMatters}</p>
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <p className="text-xs text-on-surface-variant">
-                New items are labeled &ldquo;Added by you&rdquo;.
+            )}
+
+            <div className="space-y-2">
+              <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-on-surface-variant">
+                <HelpCircle className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                <span>Open Questions ({openQuestions.length})</span>
               </p>
-            </form>
-          ) : (
-            <Button
-              type="button"
-              variant="secondary"
-              className="w-full"
-              onClick={() => setShowAddDeliverable(true)}
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              <span>+ Add item</span>
-            </Button>
-          )}
+              {openQuestions.length === 0 ? (
+                <p className="text-xs text-on-surface-variant">
+                  All client questions have been resolved.
+                </p>
+              ) : (
+                <ul className="space-y-1.5 text-xs text-on-surface-variant">
+                  {openQuestions.map((q) => (
+                    <li key={q.id} className="leading-relaxed">
+                      <strong className="text-on-surface">
+                        [{q.priority} · {BRIEF_CATEGORIES[q.category].label}]
+                      </strong>{" "}
+                      {q.text}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </Card>
         </aside>
       </div>
     </main>

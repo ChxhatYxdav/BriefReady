@@ -8,7 +8,7 @@ import {
 } from "@/lib/schemas";
 
 /**
- * Sorts client questions in the required priority order:
+ * Sorts client questions in priority order:
  * 1. Scope & deliverables
  * 2. Deadline & budget
  * 3. Content & responsibilities
@@ -18,6 +18,9 @@ export function sortQuestionsByPriority(
   questions: ClientQuestion[],
 ): ClientQuestion[] {
   return [...questions].sort((a, b) => {
+    if (a.resolved !== b.resolved) {
+      return a.resolved ? 1 : -1;
+    }
     if (a.priorityRank !== b.priorityRank) {
       return a.priorityRank - b.priorityRank;
     }
@@ -52,20 +55,20 @@ function buildQuestionFromPoint(point: VerifiedPoint): {
 }
 
 /**
- * Combines model-suggested questions with deterministic questions for conflicts,
- * unclear wording, and missing categories, then orders by priority.
+ * Generates prioritized questions ONLY for genuinely Missing, Partially Specified,
+ * or Conflicting categories. Never asks for categories already Confirmed without ambiguity.
  */
 export function buildPrioritizedQuestions(
   points: VerifiedPoint[],
   conflicts: ConflictItem[],
   modelQuestions: ModelQuestionCandidate[],
   createId: () => string,
-  maxQuestions = 10,
+  maxQuestions = 14,
 ): ClientQuestion[] {
   const questions: ClientQuestion[] = [];
   const coveredCategories = new Set<BriefCategory>();
 
-  // 1. Always generate a question for every verified conflict so unresolved clashes get clarified.
+  // 1. Always generate a question for every verified conflict.
   for (const conflict of conflicts) {
     const meta = BRIEF_CATEGORIES[conflict.category];
     coveredCategories.add(conflict.category);
@@ -74,24 +77,28 @@ export function buildPrioritizedQuestions(
       category: conflict.category,
       priority: meta.priorityLabel,
       priorityRank: meta.priorityRank,
-      text: `You mentioned "${conflict.optionA.quote}" and also "${conflict.optionB.quote}". Which should we follow?`,
-      reasonLabel: "Resolves conflict",
+      text: `You mentioned "${conflict.optionA.quote}" and also "${conflict.optionB.quote}". Which one should we follow?`,
+      reasonLabel: "Resolves contradiction",
       origin: "generated",
       linkedConflictId: conflict.id,
+      resolved: false,
       clientAnswer: null,
       answeredAt: null,
     });
   }
 
-  // 2. Include model questions for categories that actually have Unclear or Missing points.
-  const unresolvedCategories = new Set(
+  // Only categories that actually have Partially Specified or Missing items need questions.
+  const needsClarificationCategories = new Set(
     points
-      .filter((p) => p.status === "Unclear" || p.status === "Missing")
+      .filter(
+        (p) => p.status === "Partially Specified" || p.status === "Missing",
+      )
       .map((p) => p.category),
   );
 
+  // 2. Include model questions only if that category actually needs clarification.
   for (const mq of modelQuestions) {
-    if (!unresolvedCategories.has(mq.category)) {
+    if (!needsClarificationCategories.has(mq.category)) {
       continue;
     }
     if (coveredCategories.has(mq.category)) {
@@ -108,19 +115,30 @@ export function buildPrioritizedQuestions(
       reasonLabel: mq.reasonLabel,
       origin: "generated",
       linkedConflictId: null,
+      resolved: false,
       clientAnswer: null,
       answeredAt: null,
     });
   }
 
-  // 3. Ensure every Unclear or Missing category without a question yet gets a crisp deterministic one.
+  // 3. Ensure every remaining Partially Specified or Missing category gets a crisp question.
   const unresolvedPointsSorted = [...points]
-    .filter((p) => p.status === "Unclear" || p.status === "Missing")
-    .sort(
-      (a, b) =>
+    .filter(
+      (p) => p.status === "Partially Specified" || p.status === "Missing",
+    )
+    .sort((a, b) => {
+      // Ask about Partially Specified items before generic Missing ones within same rank.
+      const rankDiff =
         BRIEF_CATEGORIES[a.category].priorityRank -
-        BRIEF_CATEGORIES[b.category].priorityRank,
-    );
+        BRIEF_CATEGORIES[b.category].priorityRank;
+      if (rankDiff !== 0) {
+        return rankDiff;
+      }
+      if (a.status !== b.status) {
+        return a.status === "Partially Specified" ? -1 : 1;
+      }
+      return 0;
+    });
 
   for (const point of unresolvedPointsSorted) {
     if (coveredCategories.has(point.category)) {
@@ -138,6 +156,7 @@ export function buildPrioritizedQuestions(
       reasonLabel: generated.reasonLabel,
       origin: "generated",
       linkedConflictId: null,
+      resolved: false,
       clientAnswer: null,
       answeredAt: null,
     });

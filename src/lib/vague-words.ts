@@ -83,7 +83,7 @@ export const VAGUE_TERMS: readonly VagueTermEntry[] = [
   },
   {
     term: "scalable",
-    defaultCategory: "constraints",
+    defaultCategory: "technical_requirements",
     guidance: "Unbounded technical requirement without traffic or growth targets.",
   },
   {
@@ -224,7 +224,6 @@ export function doesMeaningDependOnVagueWord(
     return true;
   }
 
-  // Strip vague matches from the quote and check if meaningful non-filler words remain.
   let remaining = point.quote;
   for (const m of vagueMatchesInQuote) {
     remaining = remaining.replace(
@@ -251,19 +250,20 @@ function spansOverlap(
 }
 
 /**
- * Scans `originalText` for whole-word vague terms not already covered by an `Unclear`
- * point, emitting separate `Unclear` points with exact original character offsets.
+ * Scans `originalText` for whole-word vague terms not already covered by a
+ * `Partially Specified` point, emitting separate `Partially Specified` points
+ * with exact original character offsets.
  */
-export function createSeparateUnclearVaguePoints(
+export function createSeparatePartiallySpecifiedVaguePoints(
   originalText: string,
   existingPoints: VerifiedPoint[],
   createId: () => string,
 ): VerifiedPoint[] {
   const allMatches = findVagueTerms(originalText);
-  const unclearSpans = existingPoints
+  const partialSpans = existingPoints
     .filter(
       (p) =>
-        p.status === "Unclear" &&
+        p.status === "Partially Specified" &&
         p.startIndex !== null &&
         p.endIndex !== null,
     )
@@ -272,18 +272,18 @@ export function createSeparateUnclearVaguePoints(
   const extraPoints: VerifiedPoint[] = [];
 
   for (const match of allMatches) {
-    const alreadyUnclear = unclearSpans.some((span) =>
+    const alreadyCovered = partialSpans.some((span) =>
       spansOverlap(match.startIndex, match.endIndex, span.start, span.end),
     );
-    if (alreadyUnclear) {
+    if (alreadyCovered) {
       continue;
     }
 
-    unclearSpans.push({ start: match.startIndex, end: match.endIndex });
+    partialSpans.push({ start: match.startIndex, end: match.endIndex });
     extraPoints.push({
       id: createId(),
       category: match.defaultCategory,
-      status: "Unclear",
+      status: "Partially Specified",
       label: `Vague wording: "${match.matchedText}"`,
       value: `Clarify "${match.matchedText}"`,
       quote: originalText.slice(match.startIndex, match.endIndex),

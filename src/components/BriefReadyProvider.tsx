@@ -13,8 +13,10 @@ import {
 } from "@/lib/state-mutations";
 import {
   clearStoredBriefReadyData,
+  loadBaselineScopeText,
   loadBriefReadyState,
   loadDraftInputText,
+  saveBaselineScopeText,
   saveBriefReadyState,
   saveDraftInputText,
 } from "@/lib/storage";
@@ -23,8 +25,10 @@ interface BriefReadyContextValue {
   hydrated: boolean;
   state: BriefReadyState;
   draftInputText: string;
+  baselineScopeText: string;
   analysisNotice: string | null;
   setDraftInputText: (text: string) => void;
+  setBaselineScopeText: (text: string) => void;
   setAnalysisNotice: (notice: string | null) => void;
   applyNewAnalysis: (nextState: BriefReadyState, notice: string | null) => void;
   setState: (
@@ -42,12 +46,14 @@ const BriefReadyContext = React.createContext<BriefReadyContextValue | null>(
 interface StoreSnapshot {
   state: BriefReadyState;
   draftInputText: string;
+  baselineScopeText: string;
   analysisNotice: string | null;
 }
 
 const SERVER_SNAPSHOT: StoreSnapshot = {
   state: createEmptyBriefReadyState(),
   draftInputText: "",
+  baselineScopeText: "",
   analysisNotice: null,
 };
 
@@ -58,9 +64,11 @@ function getClientSnapshot(): StoreSnapshot {
   if (!clientSnapshot) {
     const savedState = loadBriefReadyState();
     const savedInput = loadDraftInputText();
+    const savedBaseline = loadBaselineScopeText();
     clientSnapshot = {
       state: savedState,
       draftInputText: savedInput || savedState.originalText,
+      baselineScopeText: savedBaseline || savedState.baselineScopeText,
       analysisNotice: null,
     };
   }
@@ -77,9 +85,11 @@ function subscribeStore(listener: () => void): () => void {
   const handleStorage = () => {
     const savedState = loadBriefReadyState();
     const savedInput = loadDraftInputText();
+    const savedBaseline = loadBaselineScopeText();
     clientSnapshot = {
       state: savedState,
       draftInputText: savedInput || savedState.originalText,
+      baselineScopeText: savedBaseline || savedState.baselineScopeText,
       analysisNotice: clientSnapshot?.analysisNotice ?? null,
     };
     emitChange();
@@ -133,6 +143,13 @@ export function BriefReadyProvider({
     emitChange();
   }, []);
 
+  const setBaselineScopeText = React.useCallback((text: string) => {
+    const current = getClientSnapshot();
+    saveBaselineScopeText(text);
+    clientSnapshot = { ...current, baselineScopeText: text };
+    emitChange();
+  }, []);
+
   const setAnalysisNotice = React.useCallback((notice: string | null) => {
     const current = getClientSnapshot();
     clientSnapshot = { ...current, analysisNotice: notice };
@@ -157,9 +174,11 @@ export function BriefReadyProvider({
     (nextState: BriefReadyState, notice: string | null) => {
       saveBriefReadyState(nextState);
       saveDraftInputText(nextState.originalText);
+      saveBaselineScopeText(nextState.baselineScopeText);
       clientSnapshot = {
         state: nextState,
         draftInputText: nextState.originalText,
+        baselineScopeText: nextState.baselineScopeText,
         analysisNotice: notice,
       };
       emitChange();
@@ -186,6 +205,7 @@ export function BriefReadyProvider({
     clientSnapshot = {
       state: createEmptyBriefReadyState(),
       draftInputText: "",
+      baselineScopeText: "",
       analysisNotice: null,
     };
     emitChange();
@@ -196,8 +216,10 @@ export function BriefReadyProvider({
       hydrated,
       state: snapshot.state,
       draftInputText: snapshot.draftInputText,
+      baselineScopeText: snapshot.baselineScopeText,
       analysisNotice: snapshot.analysisNotice,
       setDraftInputText,
+      setBaselineScopeText,
       setAnalysisNotice,
       applyNewAnalysis,
       setState,
@@ -209,6 +231,7 @@ export function BriefReadyProvider({
       hydrated,
       snapshot,
       setDraftInputText,
+      setBaselineScopeText,
       setAnalysisNotice,
       applyNewAnalysis,
       setState,

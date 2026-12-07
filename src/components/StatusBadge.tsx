@@ -28,11 +28,11 @@ export function PointStatusBadge({ status }: { status: PointStatus }) {
     );
   }
 
-  if (status === "Unclear") {
+  if (status === "Partially Specified") {
     return (
       <Badge variant="unclear">
         <HelpCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span>Unclear</span>
+        <span>Partially Specified</span>
       </Badge>
     );
   }

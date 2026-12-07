@@ -8,19 +8,19 @@ import { cn } from "@/lib/utils";
 export interface ActiveTraceSpan {
   start: number;
   end: number;
-  kind: "confirmed" | "unclear" | "conflict";
+  kind: "confirmed" | "partial" | "conflict";
 }
 
 interface HighlightSpan {
   start: number;
   end: number;
-  kind: "confirmed" | "unclear" | "conflict";
+  kind: "confirmed" | "partial" | "conflict";
   isActive: boolean;
 }
 
 interface TextSegment {
   text: string;
-  kind: "plain" | "confirmed" | "unclear" | "conflict";
+  kind: "plain" | "confirmed" | "partial" | "conflict";
   isActive: boolean;
 }
 
@@ -60,7 +60,7 @@ function buildTextSegments(
       continue;
     }
     const kind: HighlightSpan["kind"] =
-      point.status === "Confirmed" ? "confirmed" : "unclear";
+      point.status === "Confirmed" ? "confirmed" : "partial";
     candidates.push({
       start: point.startIndex,
       end: point.endIndex,
@@ -85,13 +85,12 @@ function buildTextSegments(
     }
   }
 
-  // Prioritize active traced span first, then conflict/unclear/confirmed, then startIndex.
   candidates.sort((a, b) => {
     if (a.isActive !== b.isActive) {
       return a.isActive ? -1 : 1;
     }
     if (a.kind !== b.kind) {
-      const rank = { conflict: 0, unclear: 1, confirmed: 2 };
+      const rank = { conflict: 0, partial: 1, confirmed: 2 };
       return rank[a.kind] - rank[b.kind];
     }
     return a.start - b.start;
@@ -141,9 +140,9 @@ function buildTextSegments(
 }
 
 const MARK_STYLES: Record<Exclude<TextSegment["kind"], "plain">, string> = {
-  confirmed: "bg-primary-fixed text-on-primary-fixed",
-  unclear: "bg-secondary-container text-on-secondary-fixed",
-  conflict: "bg-tertiary-fixed text-on-tertiary-fixed-variant",
+  confirmed: "bg-emerald-100 text-emerald-900",
+  partial: "bg-amber-100 text-amber-900",
+  conflict: "bg-rose-100 text-rose-900",
 };
 
 interface OriginalRequestPaneProps {
@@ -156,7 +155,7 @@ interface OriginalRequestPaneProps {
 
 /**
  * Displays the immutable original client request safely (React text nodes only,
- * never raw HTML) with inline highlights mapped from verified character offsets.
+ * never raw HTML) with inline color-coded highlights mapped from verified offsets.
  */
 export function OriginalRequestPane({
   originalText,
@@ -189,17 +188,17 @@ export function OriginalRequestPane({
   }, [activePointId, activeSpan]);
 
   return (
-    <Card className="p-6 sm:p-8">
-      <div className="mb-6 flex items-center justify-between gap-3">
-        <h2 className="font-headline text-2xl font-semibold text-on-surface">
+    <Card className="p-6 md:p-7">
+      <div className="mb-4 flex items-center justify-between gap-3 border-b border-outline-variant/50 pb-3">
+        <h2 className="font-headline text-xl font-bold text-on-surface">
           Original Request
         </h2>
-        <span className="rounded-md border border-outline-variant/40 bg-surface-container-low px-2.5 py-1 text-xs font-medium text-on-surface-variant">
-          Pasted message
+        <span className="rounded-full bg-primary-fixed px-2.5 py-0.5 text-xs font-semibold text-primary">
+          Client Message
         </span>
       </div>
 
-      <blockquote className="whitespace-pre-wrap break-words border-l-2 border-outline-variant pl-5 font-headline text-lg italic leading-relaxed text-on-surface">
+      <p className="mb-6 whitespace-pre-wrap break-words text-base leading-relaxed text-on-surface">
         {segments.map((segment, index) => {
           if (segment.kind === "plain") {
             return <React.Fragment key={index}>{segment.text}</React.Fragment>;
@@ -211,34 +210,29 @@ export function OriginalRequestPane({
               ref={segment.isActive ? activeMarkRef : undefined}
               data-active-trace={segment.isActive ? "true" : undefined}
               className={cn(
-                "rounded px-1.5 py-0.5 font-body text-sm font-medium not-italic transition-shadow",
+                "rounded-md px-1.5 py-0.5 font-medium transition-shadow duration-150",
                 MARK_STYLES[segment.kind],
-                segment.isActive && "ring-2 ring-primary ring-offset-2",
+                segment.isActive && "ring-2 ring-primary ring-offset-1",
               )}
             >
               {segment.text}
             </mark>
           );
         })}
-      </blockquote>
+      </p>
 
-      <div className="mt-8 border-t border-outline-variant/60 pt-6">
-        <p className="mb-3 text-xs font-semibold text-on-surface-variant">
-          Highlight Legend
-        </p>
-        <div className="flex flex-wrap gap-x-5 gap-y-2.5 text-xs text-on-surface-variant">
-          <div className="flex items-center gap-2">
-            <span className="inline-block h-3 w-3 rounded-sm border border-primary/30 bg-primary-fixed" />
-            <span>Confirmed scope</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="inline-block h-3 w-3 rounded-sm border border-outline/30 bg-secondary-container" />
-            <span>Vague / Needs clarity</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="inline-block h-3 w-3 rounded-sm border border-tertiary/30 bg-tertiary-fixed" />
-            <span>Possible conflict</span>
-          </div>
+      <div className="flex flex-wrap gap-4 border-t border-outline-variant/50 pt-4 text-xs font-semibold text-on-surface-variant">
+        <div className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+          <span>Confirmed</span>
+        </div>
+        <div className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+          <span>Partially Specified</span>
+        </div>
+        <div className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
+          <span>Possible conflict</span>
         </div>
       </div>
     </Card>

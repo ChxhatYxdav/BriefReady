@@ -41,7 +41,7 @@
     "requestText": "We need a B2B consulting website to capture enterprise demo requests. Confirmed deliverables: responsive marketing site and CMS setup. Pages: Home, Services, Case Studies, About, and Contact. Features: HubSpot lead form and filterable case studies. Our marketing lead will provide all copy, team photos, and brand guidelines by October 15. Design must match our dark-navy and cream PDF brand book. Constraint: must host on Vercel and meet WCAG AA. Budget is fixed at $8,000. Launch deadline is November 30. We handle domain DNS and copy; your team builds, migrates 12 blog posts, and configures analytics. Definition of done: staging QA sign-off and zero broken links on launch day.",
     "expected": {
       "confirmedCategories": [
-        "project_goal",
+        "project_scope",
         "deliverables",
         "pages",
         "features",
@@ -88,7 +88,7 @@
     "kind": "contradictory",
     "requestText": "We need the clinic booking portal launched by October 1st before our press event. On second thought, there is no rush and we can launch sometime next spring. Budget cannot exceed $1,500, though we have $5,000 approved if needed.",
     "expected": {
-      "confirmedCategories": ["project_goal"],
+      "confirmedCategories": ["project_scope"],
       "unclearKeywords": [],
       "missingCategories": ["content_and_provider", "definition_of_done"],
       "expectConflict": true,
@@ -103,7 +103,7 @@
       "confirmedCategories": [],
       "unclearKeywords": [],
       "missingCategories": [
-        "project_goal",
+        "project_scope",
         "deliverables",
         "pages",
         "features",
@@ -117,7 +117,7 @@
       ],
       "expectConflict": false,
       "forbidConfirmedCategories": [
-        "project_goal",
+        "project_scope",
         "deliverables",
         "pages",
         "features",
@@ -134,7 +134,7 @@
       "confirmedCategories": [],
       "unclearKeywords": [],
       "missingCategories": [
-        "project_goal",
+        "project_scope",
         "deliverables",
         "pages",
         "features",
@@ -143,7 +143,7 @@
       ],
       "expectConflict": false,
       "forbidConfirmedCategories": [
-        "project_goal",
+        "project_scope",
         "deliverables",
         "pages",
         "features",

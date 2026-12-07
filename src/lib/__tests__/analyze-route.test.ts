@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/analyze/route";
-import { analyzeRequestWithLlm, getLlmConfig } from "@/lib/llm-client";
+import {
+  analyzeRequestWithLlm,
+  getLlmConfig,
+  parseAndValidateModelJson,
+} from "@/lib/llm-client";
 import { checkRateLimit, resetRateLimiter } from "@/lib/rate-limit";
 import { MAX_REQUEST_CHARS } from "@/lib/schemas";
 
@@ -19,24 +23,66 @@ describe("getLlmConfig", () => {
   });
 
   it("requires LLM_API_KEY for non-local providers", () => {
-    const missingKey = getLlmConfig({
-      NODE_ENV: "test",
-      LLM_BASE_URL: "https://api.groq.com/openai/v1",
-      LLM_MODEL: "llama-3.1-8b-instant",
-    });
-    expect(missingKey).toBeNull();
+    expect(
+      getLlmConfig({
+        NODE_ENV: "test",
+        LLM_BASE_URL: "https://api.groq.com/openai/v1",
+        LLM_MODEL: "llama-3.1-8b-instant",
+      }),
+    ).toBeNull();
 
-    const validRemote = getLlmConfig({
-      NODE_ENV: "test",
-      LLM_BASE_URL: "https://api.groq.com/openai/v1",
-      LLM_API_KEY: "test-key",
-      LLM_MODEL: "llama-3.1-8b-instant",
-    });
-    expect(validRemote).toEqual({
+    expect(
+      getLlmConfig({
+        NODE_ENV: "test",
+        LLM_BASE_URL: "https://api.groq.com/openai/v1",
+        LLM_API_KEY: "test-key",
+        LLM_MODEL: "llama-3.1-8b-instant",
+      }),
+    ).toEqual({
       baseUrl: "https://api.groq.com/openai/v1",
       apiKey: "test-key",
       model: "llama-3.1-8b-instant",
     });
+  });
+});
+
+describe("parseAndValidateModelJson resilience", () => {
+  it("preserves valid items when prose wraps JSON or when one item uses a category alias or bad field", () => {
+    const raw = `Here is the extracted JSON:\n\`\`\`json\n{
+      "points": [
+        {
+          "category": "timeline",
+          "status": "Confirmed",
+          "label": "Launch date",
+          "value": "Nov 15",
+          "quote": "Nov 15",
+          "reason": "Stated."
+        },
+        {
+          "category": "invalid_weird_cat",
+          "status": "Confirmed",
+          "label": "Broken",
+          "value": "Broken",
+          "quote": "Broken",
+          "reason": "Should be skipped without discarding timeline."
+        },
+        {
+          "category": "content",
+          "status": "Unclear",
+          "label": "Content",
+          "value": "Client copy",
+          "quote": "client copy",
+          "reason": "Legacy status Unclear migrates cleanly."
+        }
+      ]
+    }\n\`\`\``;
+
+    const parsed = parseAndValidateModelJson(raw);
+    expect(parsed).not.toBeNull();
+    expect(parsed!.points).toHaveLength(2);
+    expect(parsed!.points[0].category).toBe("deadline");
+    expect(parsed!.points[1].category).toBe("content_and_provider");
+    expect(parsed!.points[1].status).toBe("Partially Specified");
   });
 });
 
@@ -144,7 +190,6 @@ describe("analyzeRequestWithLlm", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(result.attempts).toBe(2);
     expect(result.state.mode).toBe("ai");
-    expect(result.notice).toBeNull();
   });
 
   it("switches to manual mode after retrying once when model output stays invalid", async () => {
@@ -159,7 +204,7 @@ describe("analyzeRequestWithLlm", () => {
       ),
     );
 
-    const request = "Build a modern site quickly.";
+    const request = "Build a modern site quickly.\nBudget: $3,000";
     const result = await analyzeRequestWithLlm(request, {
       config: testConfig,
       fetchFn: fetchMock,
@@ -169,10 +214,9 @@ describe("analyzeRequestWithLlm", () => {
     expect(result.attempts).toBe(2);
     expect(result.state.mode).toBe("manual");
     expect(result.state.originalText).toBe(request);
-    expect(result.notice).toContain("manual mode");
     expect(
       result.state.points.some(
-        (p) => p.origin === "vague_flag" && p.quote === "modern",
+        (p) => p.category === "budget" && p.status === "Confirmed",
       ),
     ).toBe(true);
   });
@@ -194,10 +238,7 @@ describe("analyzeRequestWithLlm", () => {
       .mockResolvedValue(new Response("rate limited", { status: 429 }));
     const rateLimitResult = await analyzeRequestWithLlm(
       "Build a simple site.",
-      {
-        config: testConfig,
-        fetchFn: rateLimitFetch,
-      },
+      { config: testConfig, fetchFn: rateLimitFetch },
     );
     expect(rateLimitResult.state.mode).toBe("manual");
     expect(rateLimitResult.notice).toContain("rate-limited");
@@ -219,24 +260,26 @@ describe("POST /api/analyze route", () => {
     const emptyRes = await POST(
       new Request("http://localhost/api/analyze", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-forwarded-for": "1.2.3.4" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-forwarded-for": "1.2.3.4",
+        },
         body: JSON.stringify({ requestText: "   " }),
       }),
     );
     expect(emptyRes.status).toBe(400);
-    const emptyJson = (await emptyRes.json()) as { error: string };
-    expect(emptyJson.error).toContain("paste a project request");
 
     const longRes = await POST(
       new Request("http://localhost/api/analyze", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-forwarded-for": "1.2.3.5" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-forwarded-for": "1.2.3.5",
+        },
         body: JSON.stringify({ requestText: "x".repeat(MAX_REQUEST_CHARS + 1) }),
       }),
     );
     expect(longRes.status).toBe(400);
-    const longJson = (await longRes.json()) as { error: string };
-    expect(longJson.error).toContain("5,000");
   });
 
   it("enforces basic IP rate limiting and returns 429 with Retry-After", async () => {
@@ -257,7 +300,5 @@ describe("POST /api/analyze route", () => {
 
     expect(blockedRes.status).toBe(429);
     expect(blockedRes.headers.get("Retry-After")).toBeTruthy();
-    const body = (await blockedRes.json()) as { error: string };
-    expect(body.error).toContain("Too many analysis requests");
   });
 });

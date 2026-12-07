@@ -6,9 +6,11 @@ import {
   AlertTriangle,
   ArrowRight,
   Crosshair,
+  GitCompareArrows,
   Info,
   Pencil,
   Plus,
+  ShieldAlert,
   Wrench,
 } from "lucide-react";
 import { useBriefReady } from "@/components/BriefReadyProvider";
@@ -23,6 +25,7 @@ import {
   PointStatusBadge,
   ProvenanceBadge,
 } from "@/components/StatusBadge";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -30,9 +33,13 @@ import {
   CATEGORY_KEYS,
   type BriefCategory,
   type PointStatus,
+  type ScopeCreepStatus,
   type VerifiedPoint,
 } from "@/lib/schemas";
-import { resolveConflictInState } from "@/lib/state-mutations";
+import {
+  resolveConflictInState,
+  updateScopeCreepStatusInState,
+} from "@/lib/state-mutations";
 import { cn } from "@/lib/utils";
 
 interface EditingPointDraft {
@@ -61,16 +68,16 @@ export default function ReviewPage() {
     React.useState<EditingPointDraft | null>(null);
   const [showAddForm, setShowAddForm] = React.useState(false);
   const [newPointCategory, setNewPointCategory] =
-    React.useState<BriefCategory>("project_goal");
+    React.useState<BriefCategory>("project_scope");
   const [newPointStatus, setNewPointStatus] = React.useState<
-    "Confirmed" | "Unclear"
+    "Confirmed" | "Partially Specified"
   >("Confirmed");
   const [newPointLabel, setNewPointLabel] = React.useState("");
   const [newPointValue, setNewPointValue] = React.useState("");
 
   if (!hydrated) {
     return (
-      <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-10 sm:px-8">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8 md:px-10 md:py-12">
         <p className="text-sm text-on-surface-variant">Loading saved review…</p>
       </main>
     );
@@ -80,7 +87,7 @@ export default function ReviewPage() {
     return (
       <EmptyAnalysisState
         heading="No request reviewed yet"
-        description="Paste a client request on the Request screen and click Analyse to inspect confirmed, unclear, and missing points alongside the original wording."
+        description="Paste a client request on the Request screen and click Analyse to inspect confirmed, partially specified, and missing points alongside the original wording."
       />
     );
   }
@@ -88,12 +95,19 @@ export default function ReviewPage() {
   const confirmedCount = state.points.filter(
     (p) => p.status === "Confirmed",
   ).length;
-  const unclearCount = state.points.filter(
-    (p) => p.status === "Unclear",
+  const partialCount = state.points.filter(
+    (p) => p.status === "Partially Specified",
   ).length;
   const missingCount = state.points.filter(
     (p) => p.status === "Missing",
   ).length;
+
+  const coveredCategoryCount = CATEGORY_KEYS.filter((cat) =>
+    state.points.some((p) => p.category === cat && p.status === "Confirmed"),
+  ).length;
+  const readinessPercent = Math.round(
+    (coveredCategoryCount / CATEGORY_KEYS.length) * 100,
+  );
 
   const filteredPoints =
     filter === "all"
@@ -110,7 +124,7 @@ export default function ReviewPage() {
     setActivePointId((prev) => (prev === pointId ? null : pointId));
   };
 
-  const handleTraceConflictSpan = (span: ActiveTraceSpan) => {
+  const handleTraceSpan = (span: ActiveTraceSpan) => {
     setActivePointId(null);
     setActiveSpan((prev) =>
       prev && prev.start === span.start && prev.end === span.end ? null : span,
@@ -163,47 +177,94 @@ export default function ReviewPage() {
     key: FilterStatus;
     label: string;
     count: number;
+    hoverStyle: string;
   }> = [
-    { key: "all", label: "All", count: state.points.length },
-    { key: "Confirmed", label: "Confirmed", count: confirmedCount },
-    { key: "Unclear", label: "Unclear", count: unclearCount },
-    { key: "Missing", label: "Missing", count: missingCount },
+    {
+      key: "all",
+      label: "All",
+      count: state.points.length,
+      hoverStyle: "hover:border-primary hover:text-primary",
+    },
+    {
+      key: "Confirmed",
+      label: "Confirmed",
+      count: confirmedCount,
+      hoverStyle: "hover:border-emerald-500 hover:text-emerald-700",
+    },
+    {
+      key: "Partially Specified",
+      label: "Partially Specified",
+      count: partialCount,
+      hoverStyle: "hover:border-amber-500 hover:text-amber-700",
+    },
+    {
+      key: "Missing",
+      label: "Missing",
+      count: missingCount,
+      hoverStyle: "hover:border-rose-500 hover:text-rose-700",
+    },
   ];
 
   return (
-    <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-10 sm:px-8">
-      <div className="flex flex-col justify-between gap-6 border-b border-outline-variant/60 pb-8 md:flex-row md:items-end">
+    <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8 md:px-10 md:py-12">
+      <div className="mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div className="max-w-2xl">
-          <p className="mb-2 text-xs font-semibold tracking-widest text-primary">
-            STEP 2 OF 4
-          </p>
-          <h1 className="font-headline text-4xl font-semibold tracking-tight text-on-surface md:text-5xl">
-            Brief Review
+          <span className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-primary-fixed px-3 py-1 text-xs font-semibold uppercase tracking-wider text-primary">
+            Step 2 · Analysis
+          </span>
+          <h1 className="font-headline text-3xl font-bold tracking-tight text-on-surface leading-[1.15] md:text-4xl mb-2">
+            Review &amp; Extract Findings
           </h1>
-          <p className="mt-3 text-base leading-relaxed text-on-surface-variant">
-            Confirmed requirements are verified against the client&apos;s exact
-            wording. Select any point with a quote to trace it in the original
-            request.
+          <p className="text-sm text-on-surface-variant md:text-base">
+            Every extracted requirement retains its verified source excerpt.
+            Select Trace on any card to highlight it in the original message.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 shrink-0">
           <Button variant="secondary" asChild>
-            <Link href="/brief">View Project Brief</Link>
+            <Link href="/brief">View Brief</Link>
           </Button>
           <Button asChild>
             <Link href="/questions">
-              <span>Client Questions</span>
+              <span>Generate Client Questions</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </Button>
         </div>
       </div>
 
+      {/* Category clarity progress bar */}
+      <div className="mb-6 rounded-xl border border-outline-variant/70 bg-surface-container-lowest p-4 sm:p-5 vibrant-card-shadow">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="font-semibold text-on-surface">
+            Brief Clarity: {coveredCategoryCount} of {CATEGORY_KEYS.length}{" "}
+            categories confirmed ({readinessPercent}%)
+          </span>
+          <span className="text-on-surface-variant">
+            {confirmedCount} Confirmed · {partialCount} Partially Specified ·{" "}
+            {missingCount} Missing
+          </span>
+        </div>
+        <div
+          role="progressbar"
+          aria-valuenow={readinessPercent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label="Confirmed category readiness"
+          className="h-2 w-full overflow-hidden rounded-full bg-surface-container"
+        >
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-primary to-primary-container transition-all duration-300"
+            style={{ width: `${readinessPercent}%` }}
+          />
+        </div>
+      </div>
+
       {state.mode === "manual" && (
         <div
           role="status"
-          className="mt-6 flex items-start gap-3 rounded-xl border border-tertiary/30 bg-tertiary-fixed/50 px-5 py-4 text-sm text-on-tertiary-fixed-variant"
+          className="mb-5 flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 px-5 py-4 text-sm text-amber-900"
         >
           <Wrench className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <div>
@@ -211,7 +272,7 @@ export default function ReviewPage() {
             <p className="mt-1 text-xs leading-relaxed">
               {analysisNotice ??
                 state.manualModeReason ??
-                "Model extraction was unavailable. Your original text, vague-word flags, and the 11-category checklist are preserved below so you can edit or add points manually."}
+                "Model extraction was unavailable. Your original text, extracted cues, vague-word flags, and 14-category checklist are preserved below."}
             </p>
           </div>
         </div>
@@ -220,7 +281,7 @@ export default function ReviewPage() {
       {state.discardedQuotesCount > 0 && (
         <div
           role="status"
-          className="mt-4 flex items-start gap-3 rounded-xl border border-outline-variant bg-surface-container-low px-5 py-3.5 text-sm text-on-surface"
+          className="mb-5 flex items-start gap-3 rounded-xl border border-outline-variant/70 bg-surface-container-low px-5 py-3.5 text-sm text-on-surface"
         >
           <Info
             className="mt-0.5 h-4 w-4 shrink-0 text-primary"
@@ -238,8 +299,8 @@ export default function ReviewPage() {
         </div>
       )}
 
-      <div className="mt-8 flex flex-col items-start gap-10 lg:flex-row">
-        <aside className="w-full lg:w-[40%] lg:sticky lg:top-24">
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+        <aside className="lg:col-span-5 lg:sticky lg:top-6">
           <OriginalRequestPane
             originalText={state.originalText}
             points={state.points}
@@ -249,7 +310,7 @@ export default function ReviewPage() {
           />
         </aside>
 
-        <section className="w-full lg:w-[60%]">
+        <section className="lg:col-span-7">
           {state.conflicts.length > 0 && (
             <section
               aria-labelledby="conflicts-heading"
@@ -257,15 +318,15 @@ export default function ReviewPage() {
             >
               <h2
                 id="conflicts-heading"
-                className="font-headline text-2xl font-semibold text-on-surface"
+                className="font-headline text-2xl font-bold text-on-surface"
               >
-                Conflicts to Resolve ({state.conflicts.length})
+                Contradictions to Resolve ({state.conflicts.length})
               </h2>
 
               {state.conflicts.map((conflict) => (
                 <article
                   key={conflict.id}
-                  className="rounded-xl border border-tertiary/40 bg-surface-container-lowest p-6 sahara-shadow"
+                  className="rounded-xl border border-rose-200 bg-rose-50/70 p-6 vibrant-card-shadow"
                 >
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
@@ -293,7 +354,7 @@ export default function ReviewPage() {
                         "rounded-lg border p-3.5 text-sm",
                         conflict.resolution === "chose_a"
                           ? "border-primary bg-primary-fixed/40"
-                          : "border-outline-variant/60 bg-surface-container-low",
+                          : "border-outline-variant/70 bg-surface-container-lowest",
                       )}
                     >
                       <div className="mb-1 flex items-center justify-between gap-2">
@@ -303,13 +364,13 @@ export default function ReviewPage() {
                         <button
                           type="button"
                           onClick={() =>
-                            handleTraceConflictSpan({
+                            handleTraceSpan({
                               start: conflict.optionA.startIndex,
                               end: conflict.optionA.endIndex,
                               kind: "conflict",
                             })
                           }
-                          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline cursor-pointer"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer"
                         >
                           <Crosshair className="h-3 w-3" aria-hidden="true" />
                           <span>Trace</span>
@@ -328,7 +389,7 @@ export default function ReviewPage() {
                         "rounded-lg border p-3.5 text-sm",
                         conflict.resolution === "chose_b"
                           ? "border-primary bg-primary-fixed/40"
-                          : "border-outline-variant/60 bg-surface-container-low",
+                          : "border-outline-variant/70 bg-surface-container-lowest",
                       )}
                     >
                       <div className="mb-1 flex items-center justify-between gap-2">
@@ -338,13 +399,13 @@ export default function ReviewPage() {
                         <button
                           type="button"
                           onClick={() =>
-                            handleTraceConflictSpan({
+                            handleTraceSpan({
                               start: conflict.optionB.startIndex,
                               end: conflict.optionB.endIndex,
                               kind: "conflict",
                             })
                           }
-                          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline cursor-pointer"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer"
                         >
                           <Crosshair className="h-3 w-3" aria-hidden="true" />
                           <span>Trace</span>
@@ -428,16 +489,195 @@ export default function ReviewPage() {
             </section>
           )}
 
-          <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <h2 className="font-headline text-2xl font-semibold text-on-surface">
-              Findings{" "}
-              <span className="text-xl font-normal text-on-surface-variant">
-                ({filteredPoints.length}{" "}
-                {filteredPoints.length === 1 ? "item" : "items"})
-              </span>
-            </h2>
+          {state.scopeCreepItems.length > 0 && (
+            <section
+              aria-labelledby="scope-creep-heading"
+              className="mb-8 space-y-3"
+            >
+              <div className="flex items-center gap-2">
+                <GitCompareArrows
+                  className="h-5 w-5 text-primary"
+                  aria-hidden="true"
+                />
+                <h2
+                  id="scope-creep-heading"
+                  className="font-headline text-2xl font-bold text-on-surface"
+                >
+                  Scope Creep vs. Approved Baseline (
+                  {state.scopeCreepItems.length})
+                </h2>
+              </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+              {state.scopeCreepItems.map((item) => (
+                <article
+                  key={item.id}
+                  className="rounded-xl border border-primary/30 bg-surface-container-lowest p-5 vibrant-card-shadow"
+                >
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="conflict">
+                        {item.status === "new_request"
+                          ? "New Request (Out of Baseline)"
+                          : item.status === "approved_change"
+                            ? "Approved Change"
+                            : "Deferred to Phase 2"}
+                      </Badge>
+                      <span className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+                        {BRIEF_CATEGORIES[item.category].label}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleTraceSpan({
+                          start: item.startIndex,
+                          end: item.endIndex,
+                          kind: "partial",
+                        })
+                      }
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer"
+                    >
+                      <Crosshair className="h-3 w-3" aria-hidden="true" />
+                      <span>Trace</span>
+                    </button>
+                  </div>
+
+                  <h3 className="font-headline text-lg font-bold text-on-surface">
+                    {item.title}
+                  </h3>
+                  <p className="mt-1 text-sm text-on-surface-variant">
+                    {item.description}
+                  </p>
+                  <p className="mt-1.5 text-xs italic text-on-surface-variant">
+                    Quoted: &ldquo;{item.quote}&rdquo;
+                  </p>
+
+                  <div className="mt-3 grid grid-cols-1 gap-2 rounded-lg bg-surface-container-low p-3 text-xs sm:grid-cols-2">
+                    <p className="text-on-surface-variant">
+                      <strong className="text-on-surface">Cost impact:</strong>{" "}
+                      {item.costImplication}
+                    </p>
+                    <p className="text-on-surface-variant">
+                      <strong className="text-on-surface">
+                        Deadline impact:
+                      </strong>{" "}
+                      {item.deadlineImplication}
+                    </p>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {(
+                      [
+                        { key: "new_request", label: "Flag as New Request" },
+                        { key: "approved_change", label: "Approve Addition" },
+                        { key: "deferred", label: "Defer to Later" },
+                      ] as Array<{ key: ScopeCreepStatus; label: string }>
+                    ).map((opt) => (
+                      <Button
+                        key={opt.key}
+                        type="button"
+                        size="sm"
+                        variant={
+                          item.status === opt.key ? "default" : "secondary"
+                        }
+                        onClick={() =>
+                          setState((prev) =>
+                            updateScopeCreepStatusInState(
+                              prev,
+                              item.id,
+                              opt.key,
+                            ),
+                          )
+                        }
+                      >
+                        {opt.label}
+                      </Button>
+                    ))}
+                  </div>
+                </article>
+              ))}
+            </section>
+          )}
+
+          {state.risks.length > 0 && (
+            <section
+              aria-labelledby="risks-heading"
+              className="mb-8 space-y-3"
+            >
+              <div className="flex items-center gap-2">
+                <ShieldAlert
+                  className="h-5 w-5 text-secondary"
+                  aria-hidden="true"
+                />
+                <h2
+                  id="risks-heading"
+                  className="font-headline text-2xl font-bold text-on-surface"
+                >
+                  Delivery Risks ({state.risks.length})
+                </h2>
+              </div>
+
+              <div className="space-y-3">
+                {state.risks.map((risk) => (
+                  <article
+                    key={risk.id}
+                    className="rounded-xl border border-outline-variant/70 bg-surface-container-lowest p-5 vibrant-card-shadow"
+                  >
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge
+                          variant={
+                            risk.severity === "High"
+                              ? "conflict"
+                              : risk.severity === "Medium"
+                                ? "unclear"
+                                : "neutral"
+                          }
+                        >
+                          {risk.severity} Risk
+                        </Badge>
+                        <h3 className="font-headline text-base font-bold text-on-surface">
+                          {risk.title}
+                        </h3>
+                      </div>
+
+                      {risk.startIndex !== null && risk.endIndex !== null && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleTraceSpan({
+                              start: risk.startIndex as number,
+                              end: risk.endIndex as number,
+                              kind: "partial",
+                            })
+                          }
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer"
+                        >
+                          <Crosshair className="h-3 w-3" aria-hidden="true" />
+                          <span>Trace</span>
+                        </button>
+                      )}
+                    </div>
+                    <p className="text-sm leading-relaxed text-on-surface-variant">
+                      <strong className="font-semibold text-on-surface">
+                        Why it matters:
+                      </strong>{" "}
+                      {risk.whyItMatters}
+                    </p>
+                  </article>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Filter Pills */}
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+            <div
+              aria-label="Filter findings"
+              className="flex flex-wrap items-center gap-2"
+              role="group"
+            >
               {filterButtons.map((btn) => {
                 const active = filter === btn.key;
                 return (
@@ -447,10 +687,13 @@ export default function ReviewPage() {
                     onClick={() => setFilter(btn.key)}
                     aria-pressed={active}
                     className={cn(
-                      "rounded-full px-3.5 py-1.5 text-xs transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer",
+                      "rounded-full px-4 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer",
                       active
-                        ? "bg-on-surface font-semibold text-surface"
-                        : "border border-outline-variant/60 bg-surface-container-low font-medium text-on-surface-variant hover:border-primary/50",
+                        ? "bg-primary text-on-primary shadow-sm"
+                        : cn(
+                            "border border-outline-variant/80 bg-surface-container-lowest text-on-surface-variant",
+                            btn.hoverStyle,
+                          ),
                     )}
                   >
                     {btn.label} ({btn.count})
@@ -458,10 +701,8 @@ export default function ReviewPage() {
                 );
               })}
             </div>
-          </div>
 
-          <div className="mb-6">
-            {!showAddForm ? (
+            {!showAddForm && (
               <Button
                 type="button"
                 variant="secondary"
@@ -471,122 +712,126 @@ export default function ReviewPage() {
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Add point manually</span>
               </Button>
-            ) : (
-              <Card className="p-5">
-                <form onSubmit={handleAddManualPoint} className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-headline text-lg font-semibold text-on-surface">
-                      Add point (labeled Edited by you)
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() => setShowAddForm(false)}
-                      className="text-xs font-medium text-on-surface-variant hover:text-on-surface cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                      <label
-                        htmlFor="new-point-category"
-                        className="mb-1 block text-xs font-semibold text-on-surface-variant"
-                      >
-                        Category
-                      </label>
-                      <select
-                        id="new-point-category"
-                        value={newPointCategory}
-                        onChange={(e) =>
-                          setNewPointCategory(e.target.value as BriefCategory)
-                        }
-                        className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                      >
-                        {CATEGORY_KEYS.map((key) => (
-                          <option key={key} value={key}>
-                            {BRIEF_CATEGORIES[key].label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="new-point-status"
-                        className="mb-1 block text-xs font-semibold text-on-surface-variant"
-                      >
-                        Status
-                      </label>
-                      <select
-                        id="new-point-status"
-                        value={newPointStatus}
-                        onChange={(e) =>
-                          setNewPointStatus(
-                            e.target.value as "Confirmed" | "Unclear",
-                          )
-                        }
-                        className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                      >
-                        <option value="Confirmed">Confirmed</option>
-                        <option value="Unclear">Unclear</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                      <label
-                        htmlFor="new-point-label"
-                        className="mb-1 block text-xs font-semibold text-on-surface-variant"
-                      >
-                        Point title
-                      </label>
-                      <input
-                        id="new-point-label"
-                        type="text"
-                        required
-                        value={newPointLabel}
-                        onChange={(e) => setNewPointLabel(e.target.value)}
-                        placeholder="e.g. Menu page"
-                        className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="new-point-value"
-                        className="mb-1 block text-xs font-semibold text-on-surface-variant"
-                      >
-                        Brief value
-                      </label>
-                      <input
-                        id="new-point-value"
-                        type="text"
-                        required
-                        value={newPointValue}
-                        onChange={(e) => setNewPointValue(e.target.value)}
-                        placeholder="e.g. Seasonal menu page"
-                        className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex justify-end gap-2">
-                    <Button type="submit" size="sm">
-                      Save point
-                    </Button>
-                  </div>
-                </form>
-              </Card>
             )}
           </div>
+
+          {showAddForm && (
+            <Card className="mb-6 p-5">
+              <form onSubmit={handleAddManualPoint} className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-headline text-lg font-bold text-on-surface">
+                    Add point (labeled Edited by you)
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddForm(false)}
+                    className="text-xs font-medium text-on-surface-variant hover:text-on-surface cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="new-point-category"
+                      className="mb-1 block text-xs font-semibold text-on-surface-variant"
+                    >
+                      Category
+                    </label>
+                    <select
+                      id="new-point-category"
+                      value={newPointCategory}
+                      onChange={(e) =>
+                        setNewPointCategory(e.target.value as BriefCategory)
+                      }
+                      className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    >
+                      {CATEGORY_KEYS.map((key) => (
+                        <option key={key} value={key}>
+                          {BRIEF_CATEGORIES[key].label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="new-point-status"
+                      className="mb-1 block text-xs font-semibold text-on-surface-variant"
+                    >
+                      Status
+                    </label>
+                    <select
+                      id="new-point-status"
+                      value={newPointStatus}
+                      onChange={(e) =>
+                        setNewPointStatus(
+                          e.target.value as "Confirmed" | "Partially Specified",
+                        )
+                      }
+                      className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    >
+                      <option value="Confirmed">Confirmed</option>
+                      <option value="Partially Specified">
+                        Partially Specified
+                      </option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="new-point-label"
+                      className="mb-1 block text-xs font-semibold text-on-surface-variant"
+                    >
+                      Point title
+                    </label>
+                    <input
+                      id="new-point-label"
+                      type="text"
+                      required
+                      value={newPointLabel}
+                      onChange={(e) => setNewPointLabel(e.target.value)}
+                      placeholder="e.g. Menu page"
+                      className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="new-point-value"
+                      className="mb-1 block text-xs font-semibold text-on-surface-variant"
+                    >
+                      Brief value
+                    </label>
+                    <input
+                      id="new-point-value"
+                      type="text"
+                      required
+                      value={newPointValue}
+                      onChange={(e) => setNewPointValue(e.target.value)}
+                      placeholder="e.g. Seasonal menu page"
+                      className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2">
+                  <Button type="submit" size="sm">
+                    Save point
+                  </Button>
+                </div>
+              </form>
+            </Card>
+          )}
 
           {groupedCategories.length === 0 ? (
             <Card className="p-8 text-center text-sm text-on-surface-variant">
               No points match this filter.
             </Card>
           ) : (
-            <div className="space-y-8">
+            <div className="space-y-6">
               {groupedCategories.map(({ category, points }) => (
                 <section
                   key={category.key}
@@ -595,28 +840,32 @@ export default function ReviewPage() {
                 >
                   <h3
                     id={`cat-${category.key}`}
-                    className="border-b border-outline-variant/50 pb-2 text-xs font-semibold uppercase tracking-widest text-on-surface-variant"
+                    className="border-b border-outline-variant/50 pb-1.5 text-xs font-bold uppercase tracking-wider text-on-surface-variant"
                   >
                     {category.label}
                   </h3>
 
-                  <div className="space-y-3">
+                  <div className="space-y-3.5">
                     {points.map((point) => {
                       const isEditing = editingDraft?.pointId === point.id;
                       const isTraced = activePointId === point.id;
                       const canTrace =
                         point.startIndex !== null && point.endIndex !== null;
 
+                      const cardStatusStyle =
+                        point.status === "Confirmed"
+                          ? "bg-emerald-50/60 border-emerald-200 hover:border-emerald-400"
+                          : point.status === "Partially Specified"
+                            ? "bg-amber-50/70 border-amber-200 hover:border-amber-400"
+                            : "bg-rose-50/70 border-rose-200 hover:border-rose-400";
+
                       return (
                         <article
                           key={point.id}
                           className={cn(
-                            "rounded-xl border p-6 sahara-shadow transition-colors",
-                            isTraced
-                              ? "border-primary bg-primary-fixed/20"
-                              : point.status === "Missing"
-                                ? "border-outline-variant/60 bg-surface-container-low"
-                                : "border-outline-variant/60 bg-surface-container-lowest",
+                            "rounded-xl border p-5 vibrant-card-shadow transition-all duration-150",
+                            cardStatusStyle,
+                            isTraced && "ring-2 ring-primary ring-offset-1",
                           )}
                         >
                           {isEditing && editingDraft ? (
@@ -641,10 +890,12 @@ export default function ReviewPage() {
                                         status: e.target.value as PointStatus,
                                       })
                                     }
-                                    className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                                    className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                                   >
                                     <option value="Confirmed">Confirmed</option>
-                                    <option value="Unclear">Unclear</option>
+                                    <option value="Partially Specified">
+                                      Partially Specified
+                                    </option>
                                     <option value="Missing">Missing</option>
                                   </select>
                                 </div>
@@ -667,7 +918,7 @@ export default function ReviewPage() {
                                         label: e.target.value,
                                       })
                                     }
-                                    className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                                    className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                                   />
                                 </div>
                               </div>
@@ -692,7 +943,7 @@ export default function ReviewPage() {
                                       })
                                     }
                                     placeholder="Enter clarified requirement..."
-                                    className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                                    className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                                   />
                                 </div>
                               )}
@@ -722,13 +973,10 @@ export default function ReviewPage() {
                             </form>
                           ) : (
                             <>
-                              <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+                              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                                 <div className="flex flex-wrap items-center gap-2">
                                   <PointStatusBadge status={point.status} />
                                   <ProvenanceBadge origin={point.origin} />
-                                  <h4 className="font-headline text-xl font-semibold text-on-surface">
-                                    {point.label}
-                                  </h4>
                                 </div>
 
                                 <div className="flex items-center gap-1.5">
@@ -739,10 +987,10 @@ export default function ReviewPage() {
                                       aria-pressed={isTraced}
                                       aria-label={`Trace quote for ${point.label}`}
                                       className={cn(
-                                        "inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer",
+                                        "inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer",
                                         isTraced
                                           ? "bg-primary text-on-primary"
-                                          : "text-on-surface-variant hover:bg-surface-container hover:text-primary",
+                                          : "bg-white/70 text-primary hover:bg-white",
                                       )}
                                     >
                                       <Crosshair
@@ -759,7 +1007,7 @@ export default function ReviewPage() {
                                     type="button"
                                     onClick={() => startEditing(point)}
                                     aria-label={`Edit ${point.label}`}
-                                    className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-on-surface-variant transition-colors hover:bg-surface-container hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
+                                    className="inline-flex items-center gap-1 rounded-lg bg-white/70 px-2.5 py-1 text-xs font-semibold text-on-surface-variant transition-colors hover:bg-white hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
                                   >
                                     <Pencil
                                       className="h-3.5 w-3.5"
@@ -774,22 +1022,26 @@ export default function ReviewPage() {
                                 </div>
                               </div>
 
+                              <h4 className="mb-1 text-base font-semibold text-on-surface">
+                                {point.label}
+                              </h4>
+
                               {point.value && point.value !== point.label && (
-                                <p className="mb-2 text-sm font-medium text-on-surface">
+                                <p className="mb-1.5 text-sm font-medium text-on-surface">
                                   {point.value}
                                 </p>
                               )}
 
                               {point.quote && (
-                                <p className="mb-2 text-sm text-on-surface-variant">
-                                  Quoted from request:{" "}
+                                <p className="mb-1.5 text-xs text-on-surface-variant">
+                                  Source excerpt:{" "}
                                   <span className="italic text-on-surface">
                                     &ldquo;{point.quote}&rdquo;
                                   </span>
                                 </p>
                               )}
 
-                              <p className="text-sm leading-relaxed text-on-surface-variant">
+                              <p className="text-sm text-on-surface-variant">
                                 {point.reason}
                               </p>
                             </>

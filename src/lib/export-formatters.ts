@@ -22,14 +22,15 @@ function formatOriginSuffix(
 }
 
 /**
- * Formats the Structured Brief and Deliverables Checklist as Markdown or Plain Text.
- * Unresolved fields retain "To be confirmed", and user-edited/clarified entries
- * retain explicit provenance labels.
+ * Formats the complete structured Project Brief (Executive Summary, all 14 brief
+ * sections, Deliverables Checklist, Risks, and Open Questions) as Markdown or Plain Text.
  */
 export function formatBriefExport(
   state: BriefReadyState,
   format: CopyFormat,
 ): string {
+  const openQuestions = state.questions.filter((q) => !q.resolved);
+
   if (format === "markdown") {
     const fieldLines = state.briefFields.map((field) => {
       const value = field.value || TO_BE_CONFIRMED;
@@ -50,14 +51,43 @@ export function formatBriefExport(
           })
         : ["- _No confirmed deliverables yet._"];
 
+    const riskLines =
+      state.risks.length > 0
+        ? state.risks.map(
+            (r) => `- **[${r.severity}] ${r.title}:** ${r.whyItMatters}`,
+          )
+        : ["- _No delivery risks identified._"];
+
+    const questionLines =
+      openQuestions.length > 0
+        ? openQuestions.map(
+            (q, idx) =>
+              `${idx + 1}. **[${q.priority} · ${BRIEF_CATEGORIES[q.category].label}]** ${q.text}`,
+          )
+        : ["_No open questions._"];
+
     return [
       "# Project Brief",
+      "",
+      "## Executive Summary",
+      "",
+      state.executiveSummary || TO_BE_CONFIRMED,
+      "",
+      "## Brief Details",
       "",
       ...fieldLines,
       "",
       "## Deliverables Checklist",
       "",
       ...checklistLines,
+      "",
+      "## Delivery Risks",
+      "",
+      ...riskLines,
+      "",
+      "## Unresolved Questions",
+      "",
+      ...questionLines,
     ].join("\n");
   }
 
@@ -80,14 +110,33 @@ export function formatBriefExport(
         })
       : ["No confirmed deliverables yet."];
 
+  const riskLines =
+    state.risks.length > 0
+      ? state.risks.map((r) => `- [${r.severity}] ${r.title}: ${r.whyItMatters}`)
+      : ["No delivery risks identified."];
+
+  const questionLines =
+    openQuestions.length > 0
+      ? openQuestions.map((q, idx) => `${idx + 1}. [${q.priority}] ${q.text}`)
+      : ["No open questions."];
+
   return [
     "PROJECT BRIEF",
     "",
+    "EXECUTIVE SUMMARY",
+    state.executiveSummary || TO_BE_CONFIRMED,
+    "",
+    "BRIEF DETAILS",
     ...fieldLines,
     "",
     "DELIVERABLES CHECKLIST",
-    "",
     ...checklistLines,
+    "",
+    "DELIVERY RISKS",
+    ...riskLines,
+    "",
+    "UNRESOLVED QUESTIONS",
+    ...questionLines,
   ].join("\n");
 }
 
@@ -98,23 +147,25 @@ export function formatQuestionsExport(
   questions: ClientQuestion[],
   format: CopyFormat,
 ): string {
-  if (questions.length === 0) {
+  const openQuestions = questions.filter((q) => !q.resolved);
+  const targetList = openQuestions.length > 0 ? openQuestions : questions;
+
+  if (targetList.length === 0) {
     return format === "markdown"
       ? "# Questions for Client\n\n_No open questions._"
       : "QUESTIONS FOR CLIENT\n\nNo open questions.";
   }
 
   if (format === "markdown") {
-    const lines = questions.map((q, index) => {
+    const lines = targetList.map((q, index) => {
       const categoryLabel = BRIEF_CATEGORIES[q.category].label;
-      return `${index + 1}. **[${q.priority} · ${categoryLabel}]** ${q.text}`;
+      const statusSuffix = q.resolved ? " _(Resolved)_" : "";
+      return `${index + 1}. **[${q.priority} · ${categoryLabel}]** ${q.text}${statusSuffix}`;
     });
     return ["# Questions for Client", "", ...lines].join("\n");
   }
 
-  const lines = questions.map((q, index) => {
-    return `${index + 1}. ${q.text}`;
-  });
+  const lines = targetList.map((q, index) => `${index + 1}. ${q.text}`);
   return [
     "Hi,",
     "",

@@ -1,8 +1,10 @@
 import {
   generateBriefFields,
   generateDeliverablesChecklist,
+  generateExecutiveSummary,
 } from "@/lib/brief-generator";
 import { sortQuestionsByPriority } from "@/lib/questions-priority";
+import { buildRiskAnalysis } from "@/lib/risk-analyzer";
 import {
   BRIEF_CATEGORIES,
   TO_BE_CONFIRMED,
@@ -11,8 +13,10 @@ import {
   type ChecklistItem,
   type ClientQuestion,
   type PointStatus,
+  type ScopeCreepStatus,
   type VerifiedPoint,
 } from "@/lib/schemas";
+import { findVagueTerms } from "@/lib/vague-words";
 
 function mergeChecklistPreservingUserItems(
   points: VerifiedPoint[],
@@ -28,7 +32,6 @@ function mergeChecklistPreservingUserItems(
     },
   );
 
-  // Preserve checked states for matching text and keep any user-added items.
   const previousCheckedByText = new Map(
     state.checklist.map((item) => [item.text.toLowerCase(), item.checked]),
   );
@@ -42,7 +45,8 @@ function mergeChecklistPreservingUserItems(
   );
   const userAdded = state.checklist.filter(
     (item) =>
-      item.origin === "added_by_you" &&
+      (item.origin === "added_by_you" ||
+        item.origin === "client_clarification") &&
       !seenTexts.has(item.text.toLowerCase()),
   );
 
@@ -64,8 +68,6 @@ function mergeBriefFieldsPreservingClarifications(
       return field;
     }
 
-    // Preserve explicit user-typed brief edits or client clarifications unless
-    // the new generated field itself already carries a client clarification.
     if (
       (prev.origin === "edited_by_you" ||
         prev.origin === "client_clarification") &&
@@ -76,6 +78,38 @@ function mergeBriefFieldsPreservingClarifications(
 
     return field;
   });
+}
+
+function recomputeExecutiveAndRisks(state: BriefReadyState): BriefReadyState {
+  const exec = generateExecutiveSummary(
+    state.briefFields,
+    state.points,
+    state.conflicts,
+  );
+  let riskIdx = 0;
+  const nextRisks = buildRiskAnalysis(
+    state.originalText,
+    state.points,
+    state.conflicts,
+    [],
+    () => {
+      riskIdx += 1;
+      return `risk-rec-${Date.now()}-${riskIdx}`;
+    },
+  );
+
+  return {
+    ...state,
+    executiveSummary:
+      state.executiveSummaryOrigin === "edited_by_you"
+        ? state.executiveSummary
+        : exec.summary,
+    executiveSummaryOrigin:
+      state.executiveSummaryOrigin === "edited_by_you"
+        ? "edited_by_you"
+        : exec.origin,
+    risks: nextRisks,
+  };
 }
 
 export interface UpdatePointInput {
@@ -130,22 +164,23 @@ export function updatePointInState(
       endIndex: null,
       reason: input.reason?.trim() || point.reason,
       origin: "edited_by_you",
-      flaggedVagueTerms: input.status === "Confirmed" ? [] : point.flaggedVagueTerms,
+      flaggedVagueTerms:
+        input.status === "Confirmed" ? [] : point.flaggedVagueTerms,
     };
   });
 
-  return {
+  return recomputeExecutiveAndRisks({
     ...state,
     points: nextPoints,
     briefFields: mergeBriefFieldsPreservingClarifications(nextPoints, state),
     checklist: mergeChecklistPreservingUserItems(nextPoints, state),
     hasUserEdits: true,
-  };
+  });
 }
 
 export interface AddManualPointInput {
   category: BriefCategory;
-  status: "Confirmed" | "Unclear";
+  status: "Confirmed" | "Partially Specified";
   label: string;
   value: string;
 }
@@ -184,15 +219,32 @@ export function addManualPointInState(
   );
   const nextPoints = [...withoutMissingForCategory, newPoint];
 
-  return {
+  return recomputeExecutiveAndRisks({
     ...state,
     points: nextPoints,
     briefFields: mergeBriefFieldsPreservingClarifications(nextPoints, state),
     checklist: mergeChecklistPreservingUserItems(nextPoints, state),
     hasUserEdits: true,
-  };
+  });
 }
 
+/** Updates the Executive Summary directly (labeled "edited_by_you"). */
+export function updateExecutiveSummaryInState(
+  state: BriefReadyState,
+  nextSummary: string,
+): BriefReadyState {
+  const trimmed = nextSummary.trim();
+  if (!trimmed) {
+    return state;
+  }
+
+  return {
+    ...state,
+    executiveSummary: trimmed,
+    executiveSummaryOrigin: "edited_by_you",
+    hasUserEdits: true,
+  };
+}
 
 /**
  * Updates a Structured Brief field directly.
@@ -214,7 +266,9 @@ export function updateBriefFieldInState(
     return {
       ...field,
       value: isUnresolved ? TO_BE_CONFIRMED : trimmed,
-      origin: isUnresolved ? ("to_be_confirmed" as const) : ("edited_by_you" as const),
+      origin: isUnresolved
+        ? ("to_be_confirmed" as const)
+        : ("edited_by_you" as const),
     };
   });
 
@@ -326,6 +380,7 @@ export function addQuestionInState(
     reasonLabel: `${meta.label} clarification`,
     origin: "added_by_you",
     linkedConflictId: null,
+    resolved: false,
     clientAnswer: null,
     answeredAt: null,
   };
@@ -337,11 +392,13 @@ export function addQuestionInState(
   };
 }
 
-
 /**
- * Records a client's answer to a question (Improvement 2: Answer and update).
- * Labels the updated brief field as "client_clarification", resolves any linked
- * conflict with client confirmation, and never presents the answer as an original quote.
+ * Records a client's answer to a question (Phase 3):
+ * 1. Updates or creates the relevant requirement point and recalculates its status
+ *    (Confirmed unless the reply itself relies on vague terms, in which case Partially Specified).
+ * 2. Resolves the corresponding question and sorts unresolved questions first.
+ * 3. Appends to `answerHistory` (preserving original request and full answer log).
+ * 4. Updates the brief fields, deliverables checklist, executive summary, and risk analysis.
  */
 export function recordQuestionAnswerInState(
   state: BriefReadyState,
@@ -360,10 +417,24 @@ export function recordQuestionAnswerInState(
 
   const nowIso = new Date().toISOString();
 
-  const nextQuestions = state.questions.map((q) =>
-    q.id === questionId
-      ? { ...q, clientAnswer: trimmed, answeredAt: nowIso }
-      : q,
+  // Recalculate requirement status based on the client's answer.
+  const answerVagueMatches = findVagueTerms(trimmed);
+  const recalculatedStatus: "Confirmed" | "Partially Specified" =
+    answerVagueMatches.length > 0 && trimmed.split(/\s+/).length <= 4
+      ? "Partially Specified"
+      : "Confirmed";
+
+  const nextQuestions = sortQuestionsByPriority(
+    state.questions.map((q) =>
+      q.id === questionId
+        ? {
+            ...q,
+            clientAnswer: trimmed,
+            answeredAt: nowIso,
+            resolved: recalculatedStatus === "Confirmed",
+          }
+        : q,
+    ),
   );
 
   const nextConflicts = targetQuestion.linkedConflictId
@@ -378,14 +449,72 @@ export function recordQuestionAnswerInState(
       )
     : state.conflicts;
 
+  // Update existing Missing/Partially Specified/clarification point for this category, or insert one.
+  let updatedExistingPoint = false;
+  const nextPoints: VerifiedPoint[] = state.points
+    .map((point) => {
+      if (point.category !== targetQuestion.category) {
+        return point;
+      }
+      if (
+        !updatedExistingPoint &&
+        (point.status !== "Confirmed" ||
+          point.origin === "client_clarification")
+      ) {
+        updatedExistingPoint = true;
+        return {
+          ...point,
+          status: recalculatedStatus,
+          label:
+            point.status === "Missing"
+              ? BRIEF_CATEGORIES[point.category].label
+              : point.label,
+          value: trimmed,
+          quote: null,
+          startIndex: null,
+          endIndex: null,
+          reason: "Updated from recorded client clarification.",
+          origin: "client_clarification" as const,
+          flaggedVagueTerms:
+            recalculatedStatus === "Partially Specified"
+              ? answerVagueMatches.map((m) => m.matchedText)
+              : [],
+        };
+      }
+      return point;
+    });
+
+  if (!updatedExistingPoint) {
+    nextPoints.push({
+      id: `clar-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      category: targetQuestion.category,
+      status: recalculatedStatus,
+      label: BRIEF_CATEGORIES[targetQuestion.category].label,
+      value: trimmed,
+      quote: null,
+      startIndex: null,
+      endIndex: null,
+      reason: "Recorded from client clarification.",
+      origin: "client_clarification",
+      flaggedVagueTerms:
+        recalculatedStatus === "Partially Specified"
+          ? answerVagueMatches.map((m) => m.matchedText)
+          : [],
+    });
+  }
+
   const nextBriefFields = state.briefFields.map((field) => {
     if (field.category !== targetQuestion.category) {
       return field;
     }
     return {
       ...field,
-      value: trimmed,
-      origin: "client_clarification" as const,
+      value:
+        recalculatedStatus === "Confirmed" ? trimmed : TO_BE_CONFIRMED,
+      origin:
+        recalculatedStatus === "Confirmed"
+          ? ("client_clarification" as const)
+          : ("to_be_confirmed" as const),
       clarificationNote: trimmed,
     };
   });
@@ -396,7 +525,7 @@ export function recordQuestionAnswerInState(
     targetQuestion.category === "features";
 
   let nextChecklist = state.checklist;
-  if (isDeliverableCategory) {
+  if (isDeliverableCategory && recalculatedStatus === "Confirmed") {
     const alreadyExists = state.checklist.some(
       (item) => item.text.toLowerCase() === trimmed.toLowerCase(),
     );
@@ -413,18 +542,49 @@ export function recordQuestionAnswerInState(
     }
   }
 
-  return {
+  const nextAnswerHistory = [
+    ...(state.answerHistory ?? []),
+    {
+      id: `ans-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      questionId: targetQuestion.id,
+      questionText: targetQuestion.text,
+      category: targetQuestion.category,
+      answer: trimmed,
+      recordedAt: nowIso,
+    },
+  ];
+
+  return recomputeExecutiveAndRisks({
     ...state,
+    points: nextPoints,
     conflicts: nextConflicts,
     briefFields: nextBriefFields,
     checklist: nextChecklist,
+    questions: nextQuestions,
+    answerHistory: nextAnswerHistory,
+    hasUserEdits: true,
+  });
+}
+
+/** Reopens a resolved question so the user can follow up again without losing answerHistory. */
+export function reopenQuestionInState(
+  state: BriefReadyState,
+  questionId: string,
+): BriefReadyState {
+  const nextQuestions = sortQuestionsByPriority(
+    state.questions.map((q) =>
+      q.id === questionId ? { ...q, resolved: false } : q,
+    ),
+  );
+  return {
+    ...state,
     questions: nextQuestions,
     hasUserEdits: true,
   };
 }
 
 /**
- * Resolves or unresolves a detected conflict (Improvement 3 + Change 3).
+ * Resolves or unresolves a detected conflict (Phase 4).
  * Choosing Option A or B labels the brief field "chosen_by_you" ("Chosen by you,
  * confirm with client") and keeps the linked client question open until a client
  * clarification is recorded. Unresolved conflicts force the brief field to "To be confirmed".
@@ -464,7 +624,7 @@ export function resolveConflictInState(
     conflicts: nextConflicts,
   };
 
-  return {
+  return recomputeExecutiveAndRisks({
     ...stateWithConflicts,
     briefFields: mergeBriefFieldsPreservingClarifications(
       state.points,
@@ -473,6 +633,21 @@ export function resolveConflictInState(
     checklist: mergeChecklistPreservingUserItems(
       state.points,
       stateWithConflicts,
+    ),
+    hasUserEdits: true,
+  });
+}
+
+/** Updates a scope-creep item's disposition ("new_request", "approved_change", "deferred"). */
+export function updateScopeCreepStatusInState(
+  state: BriefReadyState,
+  itemId: string,
+  status: ScopeCreepStatus,
+): BriefReadyState {
+  return {
+    ...state,
+    scopeCreepItems: state.scopeCreepItems.map((item) =>
+      item.id === itemId ? { ...item, status } : item,
     ),
     hasUserEdits: true,
   };

@@ -5,18 +5,21 @@ import Link from "next/link";
 import {
   ArrowRight,
   Check,
+  CheckCircle2,
   Copy,
+  History,
   Lightbulb,
   MessageSquarePlus,
   Pencil,
   Plus,
+  RotateCcw,
   Trash2,
 } from "lucide-react";
 import { useBriefReady } from "@/components/BriefReadyProvider";
 import { EmptyAnalysisState } from "@/components/EmptyAnalysisState";
 import { FormatToggle } from "@/components/FormatToggle";
-import { Badge } from "@/components/ui/badge";
 import { ProvenanceBadge } from "@/components/StatusBadge";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -33,13 +36,17 @@ import {
   editQuestionInState,
   recordQuestionAnswerInState,
   removeQuestionInState,
+  reopenQuestionInState,
 } from "@/lib/state-mutations";
 import { cn } from "@/lib/utils";
+
+type QuestionFilter = "all" | "open" | "resolved";
 
 export default function QuestionsPage() {
   const { hydrated, state, setState } = useBriefReady();
   const [copyFormat, setCopyFormat] = React.useState<CopyFormat>("text");
   const [copied, setCopied] = React.useState(false);
+  const [filter, setFilter] = React.useState<QuestionFilter>("all");
 
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const [editingText, setEditingText] = React.useState("");
@@ -54,7 +61,7 @@ export default function QuestionsPage() {
 
   if (!hydrated) {
     return (
-      <main className="mx-auto w-full max-w-4xl flex-1 px-6 py-12 sm:px-8">
+      <main className="mx-auto w-full max-w-4xl flex-1 px-6 py-8 md:px-10 md:py-12">
         <p className="text-sm text-on-surface-variant">
           Loading client questions…
         </p>
@@ -66,10 +73,19 @@ export default function QuestionsPage() {
     return (
       <EmptyAnalysisState
         heading="No client questions generated yet"
-        description="Paste and analyse a client request first to generate a prioritized list of questions for unclear and missing decisions."
+        description="Paste and analyse a client request first to generate a prioritized list of questions for missing or partially specified details."
       />
     );
   }
+
+  const openCount = state.questions.filter((q) => !q.resolved).length;
+  const resolvedCount = state.questions.filter((q) => q.resolved).length;
+
+  const visibleQuestions = state.questions.filter((q) => {
+    if (filter === "open") return !q.resolved;
+    if (filter === "resolved") return q.resolved;
+    return true;
+  });
 
   const handleCopyAll = async () => {
     const exported = formatQuestionsExport(state.questions, copyFormat);
@@ -115,26 +131,22 @@ export default function QuestionsPage() {
   };
 
   return (
-    <main className="mx-auto w-full max-w-4xl flex-1 px-6 py-12 sm:px-8 md:py-16">
-      <div className="mb-10 flex flex-col justify-between gap-6 border-b border-outline-variant/60 pb-8 sm:flex-row sm:items-end">
+    <main className="mx-auto w-full max-w-4xl flex-1 px-6 py-8 md:px-10 md:py-12">
+      <div className="mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div>
-          <div className="mb-2 flex items-center gap-3">
-            <p className="text-xs font-semibold tracking-widest text-primary">
-              STEP 4 OF 4
-            </p>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-outline-variant/60 bg-surface-container px-2.5 py-0.5 text-xs font-medium text-on-surface-variant">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-              {state.questions.length}{" "}
-              {state.questions.length === 1 ? "Question" : "Questions"}
+          <span className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-primary-fixed px-3 py-1 text-xs font-semibold uppercase tracking-wider text-primary">
+            Step 4 · Alignment
+          </span>
+          <div className="mb-2 flex flex-wrap items-center gap-3">
+            <h1 className="font-headline text-3xl font-bold tracking-tight text-on-surface leading-[1.15] md:text-4xl">
+              Client Questions
+            </h1>
+            <span className="rounded-full bg-surface-container-high px-2.5 py-1 text-xs font-bold tabular-nums text-primary">
+              {openCount} open · {resolvedCount} resolved
             </span>
           </div>
-          <h1 className="font-headline text-4xl font-semibold tracking-tight text-on-surface sm:text-5xl">
-            Questions for Client
-          </h1>
-          <p className="mt-2.5 text-base text-on-surface-variant">
-            Prioritized by scope &amp; deliverables, deadline &amp; budget,
-            content &amp; responsibilities, then design. Record client replies
-            below to update the brief.
+          <p className="text-sm text-on-surface-variant md:text-base">
+            Clarify scope, timeline, and assets before sending your proposal.
           </p>
         </div>
 
@@ -166,14 +178,41 @@ export default function QuestionsPage() {
         </div>
       </div>
 
-      {state.questions.length === 0 ? (
+      {/* Filter pills for open vs resolved questions */}
+      <div className="mb-6 flex flex-wrap items-center gap-2">
+        {(
+          [
+            { key: "all", label: `All (${state.questions.length})` },
+            { key: "open", label: `Unresolved (${openCount})` },
+            { key: "resolved", label: `Resolved (${resolvedCount})` },
+          ] as Array<{ key: QuestionFilter; label: string }>
+        ).map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            aria-pressed={filter === item.key}
+            onClick={() => setFilter(item.key)}
+            className={cn(
+              "rounded-full px-4 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer",
+              filter === item.key
+                ? "bg-primary text-on-primary shadow-sm"
+                : "border border-outline-variant/80 bg-surface-container-lowest text-on-surface-variant hover:border-primary hover:text-primary",
+            )}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      {visibleQuestions.length === 0 ? (
         <Card className="p-8 text-center text-sm text-on-surface-variant">
-          No open questions left. Add a question below if you still need to
-          confirm something with the client.
+          {state.questions.length === 0
+            ? "All project categories are already confirmed — no open questions needed."
+            : "No questions match this filter."}
         </Card>
       ) : (
-        <div className="space-y-4">
-          {state.questions.map((question) => {
+        <div className="mb-6 space-y-4">
+          {visibleQuestions.map((question) => {
             const isEditing = editingId === question.id;
             const isAnswering = answeringId === question.id;
             const linkedConflict = question.linkedConflictId
@@ -183,23 +222,42 @@ export default function QuestionsPage() {
             return (
               <article
                 key={question.id}
-                className="group rounded-xl border border-outline-variant/60 bg-surface-container-lowest p-6 sm:p-7 sahara-shadow transition-colors hover:border-outline/60"
+                className={cn(
+                  "group rounded-xl border p-5 md:p-6 vibrant-card-shadow transition-colors",
+                  question.resolved
+                    ? "border-emerald-200 bg-emerald-50/40"
+                    : "border-outline-variant/70 bg-surface-container-lowest hover:border-primary/40",
+                )}
               >
-                <div className="mb-3.5 flex items-start justify-between gap-4">
+                <div className="mb-2.5 flex items-start justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
                       className={cn(
-                        "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold",
+                        "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold",
                         question.priority === "High"
-                          ? "bg-tertiary-fixed text-on-tertiary-fixed-variant"
+                          ? "bg-rose-100 text-secondary"
                           : question.priority === "Medium"
-                            ? "bg-primary-fixed text-on-primary-fixed-variant"
+                            ? "bg-primary-fixed text-primary"
                             : "bg-surface-container text-on-surface-variant",
                       )}
                     >
                       {question.priority} Priority
                     </span>
+
+                    {question.resolved ? (
+                      <Badge variant="confirmed">
+                        <CheckCircle2
+                          className="h-3.5 w-3.5"
+                          aria-hidden="true"
+                        />
+                        <span>Resolved</span>
+                      </Badge>
+                    ) : (
+                      <Badge variant="neutral">Unresolved</Badge>
+                    )}
+
                     <ProvenanceBadge origin={question.origin} />
+
                     {linkedConflict &&
                       (linkedConflict.resolution === "chose_a" ||
                         linkedConflict.resolution === "chose_b") && (
@@ -209,7 +267,22 @@ export default function QuestionsPage() {
                       )}
                   </div>
 
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-on-surface-variant">
+                    {question.resolved && (
+                      <button
+                        type="button"
+                        aria-label={`Reopen question: ${question.text}`}
+                        onClick={() =>
+                          setState((prev) =>
+                            reopenQuestionInState(prev, question.id),
+                          )
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold hover:text-primary cursor-pointer"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Reopen</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       aria-label={`Edit question: ${question.text}`}
@@ -217,7 +290,7 @@ export default function QuestionsPage() {
                         setEditingId(question.id);
                         setEditingText(question.text);
                       }}
-                      className="rounded-lg p-1.5 text-on-surface-variant transition-colors hover:bg-surface-container hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
+                      className="rounded-lg p-1.5 transition-colors hover:bg-surface-container-low hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
                     >
                       <Pencil className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -229,7 +302,7 @@ export default function QuestionsPage() {
                           removeQuestionInState(prev, question.id),
                         )
                       }
-                      className="rounded-lg p-1.5 text-on-surface-variant transition-colors hover:bg-error-container/50 hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
+                      className="rounded-lg p-1.5 transition-colors hover:bg-error-container hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -237,14 +310,14 @@ export default function QuestionsPage() {
                 </div>
 
                 {isEditing ? (
-                  <div className="mb-3.5 space-y-2">
+                  <div className="mb-3 space-y-2">
                     <textarea
                       rows={2}
                       aria-label="Edit client question"
                       autoFocus
                       value={editingText}
                       onChange={(e) => setEditingText(e.target.value)}
-                      className="w-full rounded-lg border border-primary bg-surface-container-low px-3 py-2 text-base font-medium text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30"
+                      className="w-full rounded-lg border border-primary bg-surface-container-lowest px-3 py-2 text-base text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20"
                     />
                     <div className="flex justify-end gap-2">
                       <Button
@@ -268,13 +341,20 @@ export default function QuestionsPage() {
                     </div>
                   </div>
                 ) : (
-                  <h2 className="mb-3.5 text-lg font-bold leading-snug text-on-surface">
+                  <h2
+                    className={cn(
+                      "mb-3 text-base font-medium leading-relaxed",
+                      question.resolved
+                        ? "text-on-surface-variant line-through"
+                        : "text-on-surface",
+                    )}
+                  >
                     {question.text}
                   </h2>
                 )}
 
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <span className="inline-flex items-center gap-1.5 rounded-md border border-outline-variant/50 bg-surface-container-low px-2.5 py-1 text-xs font-medium text-on-surface-variant">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-outline-variant/50 bg-surface-container-low px-2.5 py-1 text-xs font-medium text-on-surface-variant">
                     <Lightbulb
                       className="h-3.5 w-3.5 text-primary"
                       aria-hidden="true"
@@ -332,10 +412,9 @@ export default function QuestionsPage() {
                       htmlFor={`answer-input-${question.id}`}
                       className="block text-xs font-semibold text-on-surface"
                     >
-                      Client&apos;s reply (updates{" "}
-                      {BRIEF_CATEGORIES[question.category].briefFieldLabel} as
-                      &ldquo;Client clarification&rdquo;, never as an original
-                      quote)
+                      Client&apos;s reply (updates requirement, recalculates
+                      status, and updates{" "}
+                      {BRIEF_CATEGORIES[question.category].briefFieldLabel})
                     </label>
                     <textarea
                       id={`answer-input-${question.id}`}
@@ -345,7 +424,7 @@ export default function QuestionsPage() {
                       value={answerDraft}
                       onChange={(e) => setAnswerDraft(e.target.value)}
                       placeholder="Type what the client replied..."
-                      className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm text-on-surface placeholder:text-outline focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                      className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm text-on-surface placeholder:text-outline focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                     />
                     <div className="flex justify-end gap-2">
                       <Button
@@ -371,12 +450,12 @@ export default function QuestionsPage() {
         </div>
       )}
 
-      <div className="mt-6">
+      <div>
         {showAddForm ? (
           <Card className="p-6">
             <form onSubmit={handleAddQuestion} className="space-y-4">
               <div className="flex items-center justify-between">
-                <h2 className="font-headline text-xl font-semibold text-on-surface">
+                <h2 className="font-headline text-xl font-bold text-on-surface">
                   Add client question (labeled Added by you)
                 </h2>
                 <button
@@ -401,7 +480,7 @@ export default function QuestionsPage() {
                   onChange={(e) =>
                     setNewCategory(e.target.value as BriefCategory)
                   }
-                  className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                  className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                 >
                   {CATEGORY_KEYS.map((key) => (
                     <option key={key} value={key}>
@@ -426,7 +505,7 @@ export default function QuestionsPage() {
                   value={newQuestionText}
                   onChange={(e) => setNewQuestionText(e.target.value)}
                   placeholder="What question should we ask the client?"
-                  className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm text-on-surface placeholder:text-outline focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                  className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm text-on-surface placeholder:text-outline focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                 />
               </div>
 
@@ -441,13 +520,71 @@ export default function QuestionsPage() {
           <button
             type="button"
             onClick={() => setShowAddForm(true)}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-outline-variant px-6 py-4 text-sm font-medium text-on-surface-variant transition-all duration-200 hover:border-primary hover:bg-surface-container-low/60 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary transition-colors hover:text-on-primary-fixed-variant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded cursor-pointer"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>+ Add another question</span>
           </button>
         )}
       </div>
+
+      {/* Conversation & Answer History */}
+      <section
+        aria-labelledby="history-heading"
+        className="mt-10 rounded-xl border border-outline-variant/70 bg-surface-container-lowest p-6 vibrant-card-shadow"
+      >
+        <div className="mb-4 flex items-center gap-2">
+          <History className="h-5 w-5 text-primary" aria-hidden="true" />
+          <h2
+            id="history-heading"
+            className="font-headline text-xl font-bold text-on-surface"
+          >
+            Conversation &amp; Answer History
+          </h2>
+        </div>
+
+        <div className="space-y-4">
+          <div className="rounded-lg border border-outline-variant/60 bg-surface-container-low p-4">
+            <p className="mb-1 text-xs font-bold uppercase tracking-wider text-on-surface-variant">
+              Original Client Request
+            </p>
+            <p className="whitespace-pre-wrap text-sm italic text-on-surface">
+              {state.originalText}
+            </p>
+          </div>
+
+          {state.answerHistory.length === 0 ? (
+            <p className="text-xs text-on-surface-variant">
+              No client replies recorded yet. Answers saved above appear here in
+              chronological order.
+            </p>
+          ) : (
+            <ul className="space-y-3">
+              {state.answerHistory.map((entry) => (
+                <li
+                  key={entry.id}
+                  className="rounded-lg border border-outline-variant/60 bg-surface-container-low p-4 text-sm"
+                >
+                  <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-xs text-on-surface-variant">
+                    <span className="font-semibold text-on-surface">
+                      {BRIEF_CATEGORIES[entry.category].label}
+                    </span>
+                    <span>
+                      {new Date(entry.recordedAt).toLocaleString()}
+                    </span>
+                  </div>
+                  <p className="text-xs text-on-surface-variant">
+                    Q: {entry.questionText}
+                  </p>
+                  <p className="mt-1 font-medium text-on-surface">
+                    Client reply: {entry.answer}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
     </main>
   );
 }

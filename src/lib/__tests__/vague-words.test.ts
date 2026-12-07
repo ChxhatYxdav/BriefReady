@@ -7,13 +7,13 @@ describe("vague-words whole-word matching", () => {
     const text =
       "We want to modernize our sketch, simplify workflows, and launch ASAP and quickly, etc.";
     const matches = findVagueTerms(text).map((m) => m.matchedText);
-    // "modernize", "sketch" ("etc" substring), and "simplify" must NOT trigger.
     expect(matches).toEqual(["ASAP", "quickly", "etc"]);
   });
 
-  it("keeps clear requirements Confirmed and adds a separate Unclear point for modifier vague words ('a simple contact form')", () => {
+  it("keeps clear requirements Confirmed and adds a separate Partially Specified point for modifier vague words ('a simple contact form')", () => {
     const request = "We need a simple contact form on the website.";
     const state = runVerifiedAnalysisPipeline(request, {
+      executiveSummary: "",
       points: [
         {
           category: "features",
@@ -27,6 +27,8 @@ describe("vague-words whole-word matching", () => {
       ],
       conflicts: [],
       questions: [],
+      risks: [],
+      scopeCreep: [],
     });
 
     const confirmedContact = state.points.find(
@@ -34,17 +36,18 @@ describe("vague-words whole-word matching", () => {
     );
     expect(confirmedContact).toBeDefined();
     expect(confirmedContact?.value).toBe("Contact form");
-    expect(confirmedContact?.quote).toBe("a simple contact form");
 
-    const separateUnclearSimple = state.points.find(
-      (p) => p.status === "Unclear" && p.quote?.toLowerCase() === "simple",
+    const separatePartialSimple = state.points.find(
+      (p) =>
+        p.status === "Partially Specified" &&
+        p.quote?.toLowerCase() === "simple",
     );
-    expect(separateUnclearSimple).toBeDefined();
-    expect(separateUnclearSimple?.origin).toBe("vague_flag");
+    expect(separatePartialSimple).toBeDefined();
+    expect(separatePartialSimple?.origin).toBe("vague_flag");
     expect(
       request.slice(
-        separateUnclearSimple!.startIndex!,
-        separateUnclearSimple!.endIndex!,
+        separatePartialSimple!.startIndex!,
+        separatePartialSimple!.endIndex!,
       ),
     ).toBe("simple");
 
@@ -55,9 +58,10 @@ describe("vague-words whole-word matching", () => {
     expect(state.checklist.map((c) => c.text)).toContain("Contact form");
   });
 
-  it("downgrades a point to Unclear when its meaning depends on a vague word ('launch ASAP')", () => {
+  it("downgrades a point to Partially Specified when its meaning depends on a vague word ('launch ASAP')", () => {
     const request = "Please launch ASAP for our opening.";
     const state = runVerifiedAnalysisPipeline(request, {
+      executiveSummary: "",
       points: [
         {
           category: "deadline",
@@ -71,11 +75,13 @@ describe("vague-words whole-word matching", () => {
       ],
       conflicts: [],
       questions: [],
+      risks: [],
+      scopeCreep: [],
     });
 
     const deadlinePoints = state.points.filter((p) => p.category === "deadline");
     expect(deadlinePoints).toHaveLength(1);
-    expect(deadlinePoints[0].status).toBe("Unclear");
+    expect(deadlinePoints[0].status).toBe("Partially Specified");
     expect(deadlinePoints[0].flaggedVagueTerms).toContain("ASAP");
 
     const deadlineField = state.briefFields.find(

@@ -84,8 +84,8 @@ async function main(): Promise<void> {
         .filter((p) => p.status === "Confirmed")
         .map((p) => p.category),
     );
-    const unclearText = state.points
-      .filter((p) => p.status === "Unclear")
+    const partialText = state.points
+      .filter((p) => p.status === "Partially Specified")
       .map((p) => `${p.label} ${p.quote ?? ""}`.toLowerCase())
       .join(" ");
 
@@ -96,8 +96,8 @@ async function main(): Promise<void> {
       }
     }
     for (const kw of sample.expected.unclearKeywords) {
-      if (!unclearText.includes(kw.toLowerCase())) {
-        missed.push(`unclear:${kw}`);
+      if (!partialText.includes(kw.toLowerCase())) {
+        missed.push(`partial:${kw}`);
       }
     }
     if (sample.expected.expectConflict && state.conflicts.length === 0) {

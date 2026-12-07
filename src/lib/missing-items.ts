@@ -6,8 +6,8 @@ import {
 } from "@/lib/schemas";
 
 /**
- * Compares verified points and conflicts against the fixed 11-category list.
- * Any category without at least one Confirmed, Unclear, or Conflict item is marked Missing.
+ * Compares verified points and conflicts against the fixed 14-category list.
+ * Any category without at least one Confirmed, Partially Specified, or Conflict item is marked Missing.
  * Missing points strictly carry no quote and no value.
  */
 export function buildMissingCategoryPoints(
@@ -42,7 +42,7 @@ export function buildMissingCategoryPoints(
       quote: null,
       startIndex: null,
       endIndex: null,
-      reason: `No confirmed or unclear details provided for ${meta.label.toLowerCase()}.`,
+      reason: `No confirmed or partially specified details provided for ${meta.label.toLowerCase()}.`,
       origin: "missing_check",
       flaggedVagueTerms: [],
     });

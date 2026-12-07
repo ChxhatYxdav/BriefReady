@@ -11,10 +11,11 @@ import {
 } from "@/lib/state-mutations";
 
 describe("export-formatters", () => {
-  it("formats brief and checklist as Markdown and Plain text with To be confirmed and provenance labels", () => {
+  it("formats brief, executive summary, risks, and checklist as Markdown and Plain text", () => {
     const base = runVerifiedAnalysisPipeline(
       "Build a bakery website with a Menu page.",
       {
+        executiveSummary: "Boutique bakery website featuring a Menu page.",
         points: [
           {
             category: "pages",
@@ -28,6 +29,8 @@ describe("export-formatters", () => {
         ],
         conflicts: [],
         questions: [],
+        risks: [],
+        scopeCreep: [],
       },
     );
 
@@ -38,25 +41,32 @@ describe("export-formatters", () => {
 
     const markdown = formatBriefExport(withEdits, "markdown");
     expect(markdown).toContain("# Project Brief");
+    expect(markdown).toContain("## Executive Summary");
     expect(markdown).toContain("- **Confirmed Pages:** Menu page");
     expect(markdown).toContain("- **Budget:** $4,000 [Edited by you]");
-    expect(markdown).toContain("- **Timeline & Deadline:** To be confirmed");
+    expect(markdown).toContain("- **Target Deadline:** To be confirmed");
     expect(markdown).toContain("- [ ] Menu page");
     expect(markdown).toContain("- [ ] Favicon setup [Added by you]");
+    expect(markdown).toContain("## Delivery Risks");
+    expect(markdown).toContain("## Unresolved Questions");
 
     const plain = formatBriefExport(withEdits, "text");
     expect(plain).toContain("PROJECT BRIEF");
+    expect(plain).toContain("EXECUTIVE SUMMARY");
     expect(plain).toContain("Confirmed Pages: Menu page");
     expect(plain).toContain("Budget: $4,000 [Edited by you]");
-    expect(plain).toContain("Timeline & Deadline: To be confirmed");
+    expect(plain).toContain("Target Deadline: To be confirmed");
     expect(plain).toContain("[ ] Favicon setup [Added by you]");
   });
 
   it("formats prioritized questions as Markdown and Plain text", () => {
     const base = runVerifiedAnalysisPipeline("Need a modern website.", {
+      executiveSummary: "",
       points: [],
       conflicts: [],
       questions: [],
+      risks: [],
+      scopeCreep: [],
     });
     const withCustom = addQuestionInState(
       base,

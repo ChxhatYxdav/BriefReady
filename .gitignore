@@ -39,6 +39,9 @@ yarn-error.log*
 # vercel
 .vercel
 
+# local design archive
+stitch_briefready_project_brief_reviewer.zip
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

@@ -13,22 +13,19 @@ describe("verifyQuote", () => {
     expect(original.slice(span!.startIndex, span!.endIndex)).toBe("Menu page");
   });
 
-  it("ignores whitespace, letter case, and curly quotes while mapping back to original characters", () => {
+  it("ignores whitespace, letter case, curly quotes, dashes, and bullet wrappers", () => {
     const original =
-      "Client says:\n  \u201CBuild a   Menu\tPage\u201D\nwith  \u2018Contact   Form\u2019.";
-    const span = verifyQuote(original, '"build a menu page"');
+      "Client says:\n  - \u201CBuild a   Menu\tPage \u2014 Home\u201D\nwith  \u2018Contact   Form\u2019.";
+    const span = verifyQuote(original, '"build a menu page - home"');
     expect(span).not.toBeNull();
-    expect(span!.quote).toBe("\u201CBuild a   Menu\tPage\u201D");
+    expect(span!.quote).toBe("\u201CBuild a   Menu\tPage \u2014 Home\u201D");
     expect(original.slice(span!.startIndex, span!.endIndex)).toBe(
-      "\u201CBuild a   Menu\tPage\u201D",
+      "\u201CBuild a   Menu\tPage \u2014 Home\u201D",
     );
 
     const span2 = verifyQuote(original, "'contact form'");
     expect(span2).not.toBeNull();
     expect(span2!.quote).toBe("\u2018Contact   Form\u2019");
-    expect(original.slice(span2!.startIndex, span2!.endIndex)).toBe(
-      "\u2018Contact   Form\u2019",
-    );
   });
 
   it("returns null for invented or mismatched quotes", () => {

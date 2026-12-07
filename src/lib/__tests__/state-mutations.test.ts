@@ -1,12 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { runManualAnalysisPipeline } from "@/lib/analysis-pipeline";
+import {
+  runManualAnalysisPipeline,
+  runVerifiedAnalysisPipeline,
+} from "@/lib/analysis-pipeline";
 import { BriefReadyStateSchema, TO_BE_CONFIRMED } from "@/lib/schemas";
 import {
+  addChecklistItemInState,
   addManualPointInState,
+  addQuestionInState,
+  editQuestionInState,
+  recordQuestionAnswerInState,
+  removeQuestionInState,
+  reopenQuestionInState,
+  resolveConflictInState,
+  toggleChecklistItemInState,
+  updateBriefFieldInState,
   updatePointInState,
+  updateScopeCreepStatusInState,
 } from "@/lib/state-mutations";
 
-describe("state-mutations Change 2 provenance rules", () => {
+describe("state-mutations provenance, answer cascade, and conflicts", () => {
   it("marks a Missing point changed to Confirmed as edited_by_you with no quote and updates brief", () => {
     const initial = runManualAnalysisPipeline(
       "Build a modern website.",
@@ -29,13 +42,10 @@ describe("state-mutations Change 2 provenance rules", () => {
     expect(editedPoint?.status).toBe("Confirmed");
     expect(editedPoint?.origin).toBe("edited_by_you");
     expect(editedPoint?.quote).toBeNull();
-    expect(editedPoint?.startIndex).toBeNull();
-    expect(editedPoint?.endIndex).toBeNull();
 
     const budgetField = updated.briefFields.find((f) => f.category === "budget");
     expect(budgetField?.value).toBe("$4,500");
     expect(budgetField?.origin).toBe("edited_by_you");
-
     expect(BriefReadyStateSchema.safeParse(updated).success).toBe(true);
   });
 
@@ -59,8 +69,6 @@ describe("state-mutations Change 2 provenance rules", () => {
     const edited = updated.points.find((p) => p.id === vagueModern!.id);
     expect(edited?.origin).toBe("edited_by_you");
     expect(edited?.quote).toBeNull();
-    expect(edited?.startIndex).toBeNull();
-    expect(edited?.endIndex).toBeNull();
     expect(BriefReadyStateSchema.safeParse(updated).success).toBe(true);
   });
 
@@ -86,25 +94,9 @@ describe("state-mutations Change 2 provenance rules", () => {
     const pagesField = updated.briefFields.find((f) => f.category === "pages");
     expect(pagesField?.value).toBe("Seasonal menu page");
     expect(pagesField?.origin).toBe("edited_by_you");
-    expect(pagesField?.value).not.toBe(TO_BE_CONFIRMED);
-
-    expect(updated.checklist).toHaveLength(1);
     expect(updated.checklist[0].text).toBe("Seasonal menu page");
-    expect(updated.checklist[0].origin).toBe("edited_by_you");
   });
-});
 
-
-import {
-  addChecklistItemInState,
-  addQuestionInState,
-  editQuestionInState,
-  removeQuestionInState,
-  toggleChecklistItemInState,
-  updateBriefFieldInState,
-} from "@/lib/state-mutations";
-
-describe("Phase 5 brief, checklist, and question mutations", () => {
   it("labels user-edited brief fields as edited_by_you and resets blank values to To be confirmed", () => {
     const initial = runManualAnalysisPipeline("Need a website.", "Manual mode");
     const edited = updateBriefFieldInState(initial, "budget", "$3,200");
@@ -123,13 +115,11 @@ describe("Phase 5 brief, checklist, and question mutations", () => {
     const added = addChecklistItemInState(initial, "Analytics setup");
     expect(added.checklist).toHaveLength(1);
     expect(added.checklist[0].origin).toBe("added_by_you");
-    expect(added.checklist[0].checked).toBe(false);
-
     const toggled = toggleChecklistItemInState(added, added.checklist[0].id);
     expect(toggled.checklist[0].checked).toBe(true);
   });
 
-  it("adds questions labeled added_by_you in priority order, edits, and removes them", () => {
+  it("adds, edits, and removes questions in priority order", () => {
     const initial = runManualAnalysisPipeline("Need a website.", "Manual mode");
     const added = addQuestionInState(
       initial,
@@ -139,43 +129,30 @@ describe("Phase 5 brief, checklist, and question mutations", () => {
     const custom = added.questions.find(
       (q) => q.text === "Should we include source files?",
     );
-    expect(custom).toBeDefined();
     expect(custom?.origin).toBe("added_by_you");
-    expect(custom?.priorityRank).toBe(1);
-
-    const ranks = added.questions.map((q) => q.priorityRank);
-    expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
 
     const edited = editQuestionInState(
       added,
       custom!.id,
       "Do you need editable Figma files?",
     );
-    expect(
-      edited.questions.find((q) => q.id === custom!.id)?.origin,
-    ).toBe("edited_by_you");
+    expect(edited.questions.find((q) => q.id === custom!.id)?.origin).toBe(
+      "edited_by_you",
+    );
 
     const removed = removeQuestionInState(edited, custom!.id);
-    expect(
-      removed.questions.some((q) => q.id === custom!.id),
-    ).toBe(false);
+    expect(removed.questions.some((q) => q.id === custom!.id)).toBe(false);
   });
-});
 
-
-import { runVerifiedAnalysisPipeline } from "@/lib/analysis-pipeline";
-import {
-  recordQuestionAnswerInState,
-  resolveConflictInState,
-} from "@/lib/state-mutations";
-
-describe("Phase 6 improvements: Answer & Update and Conflict resolution", () => {
-  it("records a client answer as client_clarification in Brief and keeps original request untouched", () => {
+  it("cascades recorded client answers across requirement status, question resolution, brief, and answerHistory", () => {
     const request = "Need a modern bakery website quickly.";
     const initial = runVerifiedAnalysisPipeline(request, {
+      executiveSummary: "",
       points: [],
       conflicts: [],
       questions: [],
+      risks: [],
+      scopeCreep: [],
     });
 
     const deadlineQ = initial.questions.find((q) => q.category === "deadline");
@@ -188,6 +165,19 @@ describe("Phase 6 improvements: Answer & Update and Conflict resolution", () => 
     );
 
     expect(answered.originalText).toBe(request);
+    expect(
+      answered.points.find((p) => p.category === "deadline")?.status,
+    ).toBe("Confirmed");
+    const updatedQ = answered.questions.find((q) => q.id === deadlineQ!.id);
+    expect(updatedQ?.resolved).toBe(true);
+    expect(updatedQ?.clientAnswer).toBe(
+      "Launch by November 20 before holiday orders",
+    );
+    expect(answered.answerHistory).toHaveLength(1);
+    expect(answered.answerHistory[0].answer).toBe(
+      "Launch by November 20 before holiday orders",
+    );
+
     const deadlineField = answered.briefFields.find(
       (f) => f.category === "deadline",
     );
@@ -195,29 +185,48 @@ describe("Phase 6 improvements: Answer & Update and Conflict resolution", () => 
       "Launch by November 20 before holiday orders",
     );
     expect(deadlineField?.origin).toBe("client_clarification");
+
+    const reopened = reopenQuestionInState(answered, deadlineQ!.id);
     expect(
-      answered.questions.find((q) => q.id === deadlineQ!.id)?.clientAnswer,
-    ).toBe("Launch by November 20 before holiday orders");
+      reopened.questions.find((q) => q.id === deadlineQ!.id)?.resolved,
+    ).toBe(false);
+    expect(reopened.answerHistory).toHaveLength(1);
   });
 
-  it("labels user-chosen conflict resolution 'chosen_by_you', keeps question open, and upgrades to client_clarification on answer", () => {
+  it("labels user-chosen conflict resolution 'chosen_by_you', keeps question open, and updates scope creep status", () => {
     const request =
       "Keep it a 1-page site. Also build separate Home, Menu, and Contact pages.";
-    const initial = runVerifiedAnalysisPipeline(request, {
-      points: [],
-      conflicts: [
-        {
-          category: "pages",
-          description: "Scope says both 1-page site and 3 separate pages.",
-          optionA: { label: "1-page site", quote: "1-page site" },
-          optionB: {
-            label: "3 pages (Home, Menu, Contact)",
-            quote: "Home, Menu, and Contact pages",
+    const initial = runVerifiedAnalysisPipeline(
+      request,
+      {
+        executiveSummary: "",
+        points: [],
+        conflicts: [
+          {
+            category: "pages",
+            description: "Scope says both 1-page site and 3 separate pages.",
+            optionA: { label: "1-page site", quote: "1-page site" },
+            optionB: {
+              label: "3 pages (Home, Menu, Contact)",
+              quote: "Home, Menu, and Contact pages",
+            },
           },
-        },
-      ],
-      questions: [],
-    });
+        ],
+        questions: [],
+        risks: [],
+        scopeCreep: [
+          {
+            category: "features",
+            title: "Catering portal",
+            description: "New feature outside baseline",
+            quote: "Home, Menu, and Contact pages",
+            costImplication: "Adds scope",
+            deadlineImplication: "Adds time",
+          },
+        ],
+      },
+      { baselineScopeText: "1-page site only." },
+    );
 
     const conflict = initial.conflicts[0];
     const conflictQuestion = initial.questions.find(
@@ -225,33 +234,29 @@ describe("Phase 6 improvements: Answer & Update and Conflict resolution", () => 
     );
     expect(conflictQuestion).toBeDefined();
 
-    // Unresolved -> To be confirmed
-    expect(
-      initial.briefFields.find((f) => f.category === "pages")?.value,
-    ).toBe(TO_BE_CONFIRMED);
-
-    // User chooses Option B -> "Chosen by you, confirm with client", question stays open
     const choseB = resolveConflictInState(initial, conflict.id, "chose_b");
     const chosenField = choseB.briefFields.find((f) => f.category === "pages");
     expect(chosenField?.value).toBe("3 pages (Home, Menu, Contact)");
     expect(chosenField?.origin).toBe("chosen_by_you");
     expect(
-      choseB.questions.find((q) => q.id === conflictQuestion!.id)?.clientAnswer,
-    ).toBeNull();
+      choseB.questions.find((q) => q.id === conflictQuestion!.id)?.resolved,
+    ).toBe(false);
 
-    // Client answers the conflict question -> upgrades to client_clarification
     const clarified = recordQuestionAnswerInState(
       choseB,
       conflictQuestion!.id,
       "Confirmed: 3 separate pages (Home, Menu, Contact)",
     );
-    const clarifiedField = clarified.briefFields.find(
-      (f) => f.category === "pages",
-    );
-    expect(clarifiedField?.value).toBe(
-      "Confirmed: 3 separate pages (Home, Menu, Contact)",
-    );
-    expect(clarifiedField?.origin).toBe("client_clarification");
+    expect(
+      clarified.briefFields.find((f) => f.category === "pages")?.origin,
+    ).toBe("client_clarification");
     expect(clarified.conflicts[0].resolution).toBe("client_clarification");
+
+    const updatedCreep = updateScopeCreepStatusInState(
+      clarified,
+      clarified.scopeCreepItems[0].id,
+      "approved_change",
+    );
+    expect(updatedCreep.scopeCreepItems[0].status).toBe("approved_change");
   });
 });

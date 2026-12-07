@@ -3,16 +3,15 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors",
+  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold transition-colors",
   {
     variants: {
       variant: {
-        confirmed: "bg-primary-fixed text-on-primary-fixed",
-        unclear: "bg-secondary-container text-on-secondary-fixed",
-        missing: "bg-error-container text-on-error-container",
-        conflict: "bg-tertiary-fixed text-on-tertiary-fixed-variant",
-        neutral:
-          "bg-surface-container text-on-surface-variant border border-outline-variant/60",
+        confirmed: "bg-emerald-200/80 text-emerald-900",
+        unclear: "bg-amber-200/80 text-amber-900",
+        missing: "bg-rose-200/80 text-rose-900",
+        conflict: "bg-rose-100 text-secondary",
+        neutral: "bg-primary-fixed text-primary",
       },
     },
     defaultVariants: {

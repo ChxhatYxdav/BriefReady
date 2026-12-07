@@ -58,8 +58,89 @@ function resolveChecklistOrigin(point: VerifiedPoint): ChecklistOrigin {
 }
 
 /**
- * Generates the 11-category Structured Brief strictly from Confirmed points and
- * resolved conflicts. Unclear, Missing, and unresolved-conflict fields read "To be confirmed".
+ * Generates a concise executive summary strictly from confirmed facts (never inventing
+ * unconfirmed dates, budgets, or scope).
+ */
+export function generateExecutiveSummary(
+  briefFields: BriefField[],
+  points: VerifiedPoint[],
+  conflicts: ConflictItem[],
+  modelSummary?: string,
+): { summary: string; origin: BriefFieldOrigin } {
+  const fieldByCat = new Map(briefFields.map((f) => [f.category, f]));
+  const confirmedCount = points.filter((p) => p.status === "Confirmed").length;
+  const partialCount = points.filter(
+    (p) => p.status === "Partially Specified",
+  ).length;
+  const missingCount = points.filter((p) => p.status === "Missing").length;
+  const unresolvedConflicts = conflicts.filter(
+    (c) => c.resolution === "unresolved",
+  ).length;
+
+  const hasClarifications = briefFields.some(
+    (f) => f.origin === "client_clarification",
+  );
+  const hasUserEdits = briefFields.some((f) => f.origin === "edited_by_you");
+
+  if (confirmedCount === 0 && !hasClarifications && !hasUserEdits) {
+    return {
+      summary: `No project requirements are confirmed yet (${partialCount} partially specified, ${missingCount} missing). Clarify key scope, deadline, and budget details with the client before starting.`,
+      origin: "to_be_confirmed",
+    };
+  }
+
+  if (modelSummary && modelSummary.trim().length > 0 && !hasClarifications && !hasUserEdits) {
+    return {
+      summary: modelSummary.trim(),
+      origin: "client_quote",
+    };
+  }
+
+  const parts: string[] = [];
+  const scope = fieldByCat.get("project_scope");
+  const pages = fieldByCat.get("pages");
+  const features = fieldByCat.get("features");
+  const deadline = fieldByCat.get("deadline");
+  const budget = fieldByCat.get("budget");
+
+  if (scope && scope.value !== TO_BE_CONFIRMED) {
+    parts.push(`Objective: ${scope.value}.`);
+  }
+  if (pages && pages.value !== TO_BE_CONFIRMED) {
+    parts.push(`Pages: ${pages.value}.`);
+  }
+  if (features && features.value !== TO_BE_CONFIRMED) {
+    parts.push(`Key features: ${features.value}.`);
+  }
+  if (deadline && deadline.value !== TO_BE_CONFIRMED) {
+    parts.push(`Target deadline: ${deadline.value}.`);
+  }
+  if (budget && budget.value !== TO_BE_CONFIRMED) {
+    parts.push(`Approved budget: ${budget.value}.`);
+  }
+
+  const openCount = partialCount + missingCount + unresolvedConflicts;
+  if (openCount > 0) {
+    parts.push(
+      `${partialCount} partially specified, ${missingCount} missing, and ${unresolvedConflicts} unresolved conflict(s) still require alignment.`,
+    );
+  }
+
+  const origin: BriefFieldOrigin = hasClarifications
+    ? "client_clarification"
+    : hasUserEdits
+      ? "edited_by_you"
+      : "client_quote";
+
+  return {
+    summary: parts.join(" "),
+    origin,
+  };
+}
+
+/**
+ * Generates the 14-category Structured Brief strictly from Confirmed points and
+ * resolved conflicts. Partially Specified, Missing, and unresolved-conflict fields read "To be confirmed".
  */
 export function generateBriefFields(
   points: VerifiedPoint[],
@@ -76,7 +157,6 @@ export function generateBriefFields(
     const meta = BRIEF_CATEGORIES[category];
     const categoryConflicts = conflictsByCategory.get(category) ?? [];
 
-    // An unresolved conflict blocks confirmed claims for this category.
     const unresolvedConflict = categoryConflicts.find(
       (c) => c.resolution === "unresolved",
     );
@@ -91,7 +171,6 @@ export function generateBriefFields(
       };
     }
 
-    // A client clarification on a conflict takes precedence over a user-chosen option.
     const clarifiedConflict = categoryConflicts.find(
       (c) => c.resolution === "client_clarification" && c.resolvedValue,
     );
@@ -106,7 +185,6 @@ export function generateBriefFields(
       };
     }
 
-    // A user-chosen conflict resolution stays labeled "Chosen by you, confirm with client".
     const chosenConflict = categoryConflicts.find(
       (c) =>
         (c.resolution === "chose_a" || c.resolution === "chose_b") &&
@@ -162,7 +240,7 @@ export function generateBriefFields(
 
 /**
  * Generates Deliverables Checklist items strictly from Confirmed points in
- * deliverables, pages, and features. Unclear and Missing items are never included.
+ * deliverables, pages, and features. Partially Specified and Missing items are never included.
  */
 export function generateDeliverablesChecklist(
   points: VerifiedPoint[],

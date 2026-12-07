@@ -44,7 +44,9 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: message }, { status: 400 });
   }
 
-  const result = await analyzeRequestWithLlm(parsedInput.data.requestText);
+  const result = await analyzeRequestWithLlm(parsedInput.data.requestText, {
+    baselineScopeText: parsedInput.data.baselineScopeText,
+  });
 
   return Response.json(
     {
