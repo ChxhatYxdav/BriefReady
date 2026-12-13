@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Outfit, Plus_Jakarta_Sans } from "next/font/google";
+import { Noto_Sans_Devanagari, Outfit, Plus_Jakarta_Sans } from "next/font/google";
 import { AppHeader } from "@/components/AppHeader";
 import { BriefReadyProvider } from "@/components/BriefReadyProvider";
 import "./globals.css";
@@ -16,6 +16,12 @@ const plusJakartaSans = Plus_Jakarta_Sans({
   variable: "--font-plus-jakarta",
 });
 
+const notoSansDevanagari = Noto_Sans_Devanagari({
+  subsets: ["devanagari"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-devanagari",
+});
+
 export const metadata: Metadata = {
   title: "BriefReady — Turn messy requests into clear briefs",
   description:
@@ -30,7 +36,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${outfit.variable} ${plusJakartaSans.variable} h-full antialiased`}
+      className={`${outfit.variable} ${plusJakartaSans.variable} ${notoSansDevanagari.variable} h-full antialiased`}
     >
       <body className="min-h-screen flex flex-col lg:flex-row bg-background text-on-surface font-body">
         <a

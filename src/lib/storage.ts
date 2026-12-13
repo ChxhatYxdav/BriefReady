@@ -81,6 +81,7 @@ function migrateLegacyV1State(raw: Record<string, unknown>): BriefReadyState | n
     scopeCreepItems: [],
     briefFields,
     answerHistory: [],
+    changeHistory: [],
   };
 
   const validated = BriefReadyStateSchema.safeParse(candidate);

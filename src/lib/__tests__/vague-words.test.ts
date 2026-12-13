@@ -90,4 +90,101 @@ describe("vague-words whole-word matching", () => {
     expect(deadlineField?.value).toBe("To be confirmed");
     expect(deadlineField?.origin).toBe("to_be_confirmed");
   });
+
+  it("matches Roman and Devanagari Hinglish vague terms without JS \\b boundary failures", () => {
+    const romanHinglish =
+      "Humein website jaldi chahiye, thoda badhiya aur aasan look ho, budget lagbhag 50k aur shayad blog baad mein, wagerah.";
+    const romanMatches = findVagueTerms(romanHinglish).map(
+      (m) => m.matchedText,
+    );
+    expect(romanMatches).toEqual([
+      "jaldi",
+      "thoda",
+      "badhiya",
+      "aasan",
+      "lagbhag",
+      "shayad",
+      "baad mein",
+      "wagerah",
+    ]);
+
+    // Compound words must NOT falsely match
+    expect(findVagueTerms("jaldiwali thodasa")).toEqual([]);
+
+    const devanagariText =
+      "हमें वेबसाइट जल्दी चाहिए, थोड़ा बढ़िया डिज़ाइन हो, बजट लगभग तय है, शायद ब्लॉग बाद में वगैरह।";
+    const devanagariMatches = findVagueTerms(devanagariText);
+    expect(devanagariMatches.map((m) => m.matchedText)).toEqual([
+      "जल्दी",
+      "थोड़ा",
+      "बढ़िया",
+      "लगभग",
+      "शायद",
+      "बाद में",
+      "वगैरह",
+    ]);
+
+    // Exact Unicode slice indices must align cleanly with original Devanagari characters
+    for (const m of devanagariMatches) {
+      expect(devanagariText.slice(m.startIndex, m.endIndex)).toBe(
+        m.matchedText,
+      );
+    }
+
+    // Substring with additional Devanagari matra/characters must NOT falsely match
+    expect(findVagueTerms("जल्दीबाज़ी और थोड़ासा")).toEqual([]);
+  });
+
+  it("keeps Hinglish Devanagari client quotes verbatim while allowing an English brief specification", () => {
+    const request =
+      "हमें थोड़ा simple संपर्क फ़ॉर्म चाहिए और Home, Menu पेज जल्दी बना दो।";
+    const state = runVerifiedAnalysisPipeline(request, {
+      executiveSummary: "Bakery website with contact form, Home, and Menu pages.",
+      points: [
+        {
+          category: "features",
+          status: "Confirmed",
+          label: "Contact form",
+          value: "Contact form",
+          quote: "थोड़ा simple संपर्क फ़ॉर्म चाहिए",
+          reason: "Client explicitly requested a contact form.",
+          dependsOnVagueWord: false,
+        },
+        {
+          category: "deadline",
+          status: "Confirmed",
+          label: "Urgent launch",
+          value: "Launch soon",
+          quote: "जल्दी बना दो",
+          reason: "Only states relative urgency ('jaldi').",
+          dependsOnVagueWord: true,
+        },
+      ],
+      conflicts: [],
+      questions: [],
+      risks: [],
+      scopeCreep: [],
+    });
+
+    const confirmedFeature = state.points.find(
+      (p) => p.category === "features" && p.status === "Confirmed",
+    );
+    expect(confirmedFeature?.value).toBe("Contact form");
+    expect(confirmedFeature?.quote).toBe("थोड़ा simple संपर्क फ़ॉर्म चाहिए");
+
+    // Vague terms ("थोड़ा" and "जल्दी") are flagged as separate/downgraded Partially Specified points
+    const partialQuotes = state.points
+      .filter((p) => p.status === "Partially Specified")
+      .map((p) => p.quote);
+    expect(partialQuotes).toContain("थोड़ा");
+    expect(partialQuotes).toContain("जल्दी बना दो");
+
+    // Brief shows English confirmed value and To be confirmed for vague deadline
+    expect(
+      state.briefFields.find((f) => f.category === "features")?.value,
+    ).toBe("Contact form");
+    expect(
+      state.briefFields.find((f) => f.category === "deadline")?.value,
+    ).toBe("To be confirmed");
+  });
 });

@@ -7,21 +7,29 @@ import {
   Check,
   Clock,
   Copy,
-  FileDown,
+  FileText,
   HelpCircle,
   Pencil,
   Plus,
+  Printer,
   ShieldAlert,
   Trash2,
 } from "lucide-react";
 import { useBriefReady } from "@/components/BriefReadyProvider";
+import { ChangeHistoryPanel } from "@/components/ChangeHistoryPanel";
+import { ConfirmedBriefSheet } from "@/components/ConfirmedBriefSheet";
 import { EmptyAnalysisState } from "@/components/EmptyAnalysisState";
 import { FormatToggle } from "@/components/FormatToggle";
 import { ProvenanceBadge } from "@/components/StatusBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { formatBriefExport, type CopyFormat } from "@/lib/export-formatters";
+import { downloadConfirmedBriefDocx } from "@/lib/docx-export";
+import {
+  buildConfirmedBriefDocument,
+  formatBriefExport,
+  type CopyFormat,
+} from "@/lib/export-formatters";
 import {
   BRIEF_CATEGORIES,
   TO_BE_CONFIRMED,
@@ -40,6 +48,9 @@ export default function BriefPage() {
   const { hydrated, state, setState } = useBriefReady();
   const [copyFormat, setCopyFormat] = React.useState<CopyFormat>("markdown");
   const [copied, setCopied] = React.useState(false);
+  const [downloadingDocx, setDownloadingDocx] = React.useState(false);
+  const [docxDownloaded, setDocxDownloaded] = React.useState(false);
+  const [docxError, setDocxError] = React.useState<string | null>(null);
 
   const [editingExec, setEditingExec] = React.useState(false);
   const [execDraft, setExecDraft] = React.useState("");
@@ -72,6 +83,7 @@ export default function BriefPage() {
 
   const checkedCount = state.checklist.filter((item) => item.checked).length;
   const openQuestions = state.questions.filter((q) => !q.resolved);
+  const confirmedDoc = buildConfirmedBriefDocument(state);
 
   const handleCopyBrief = async () => {
     const exported = formatBriefExport(state, copyFormat);
@@ -86,9 +98,17 @@ export default function BriefPage() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleExportPdf = () => {
-    if (typeof window !== "undefined" && typeof window.print === "function") {
-      window.print();
+  const handleExportDocx = async () => {
+    setDocxError(null);
+    setDownloadingDocx(true);
+    try {
+      await downloadConfirmedBriefDocx(state);
+      setDocxDownloaded(true);
+      setTimeout(() => setDocxDownloaded(false), 2500);
+    } catch {
+      setDocxError("Could not generate the DOCX file. Please try again.");
+    } finally {
+      setDownloadingDocx(false);
     }
   };
 
@@ -135,7 +155,12 @@ export default function BriefPage() {
   };
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8 md:px-10 md:py-12">
+    <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8 md:px-10 md:py-12 print:p-0">
+      <div className="hidden print:block">
+        <ConfirmedBriefSheet doc={confirmedDoc} />
+      </div>
+
+      <div className="print:hidden">
       <div className="mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div>
           <span className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-primary-fixed px-3 py-1 text-xs font-semibold uppercase tracking-wider text-primary">
@@ -148,6 +173,19 @@ export default function BriefPage() {
             Click any field on the left to edit inline. Track deliverables on
             the right.
           </p>
+          <p className="mt-1.5 text-xs text-on-surface-variant">
+            DOCX and Print / Save PDF exports include Confirmed items only
+            (&ldquo;To be confirmed&rdquo; for everything else) and preserve
+            Hinglish/Devanagari script via Unicode DOCX &amp; browser print.
+          </p>
+          {docxError && (
+            <p
+              role="alert"
+              className="mt-2 text-xs font-semibold text-secondary"
+            >
+              {docxError}
+            </p>
+          )}
         </div>
 
         <div className="no-print flex flex-wrap items-center gap-3 shrink-0">
@@ -169,9 +207,29 @@ export default function BriefPage() {
               </>
             )}
           </Button>
-          <Button type="button" variant="secondary" onClick={handleExportPdf}>
-            <FileDown className="h-4 w-4" aria-hidden="true" />
-            <span>Export PDF</span>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={handleExportDocx}
+            disabled={downloadingDocx}
+          >
+            {docxDownloaded ? (
+              <>
+                <Check className="h-4 w-4" aria-hidden="true" />
+                <span>DOCX Downloaded</span>
+              </>
+            ) : (
+              <>
+                <FileText className="h-4 w-4" aria-hidden="true" />
+                <span>{downloadingDocx ? "Generating DOCX…" : "Export DOCX"}</span>
+              </>
+            )}
+          </Button>
+          <Button variant="secondary" asChild>
+            <Link href="/brief/print">
+              <Printer className="h-4 w-4" aria-hidden="true" />
+              <span>Print / Save PDF</span>
+            </Link>
           </Button>
           <Button variant="secondary" asChild>
             <Link href="/questions">
@@ -551,6 +609,12 @@ export default function BriefPage() {
             </div>
           </Card>
         </aside>
+      </div>
+
+      <ChangeHistoryPanel
+        entries={state.changeHistory}
+        className="no-print"
+      />
       </div>
     </main>
   );

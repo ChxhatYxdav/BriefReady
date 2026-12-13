@@ -580,6 +580,24 @@ export const AnswerHistoryEntrySchema = z.object({
 });
 export type AnswerHistoryEntry = z.infer<typeof AnswerHistoryEntrySchema>;
 
+export const ChangeHistoryTypeSchema = z.enum([
+  "edit",
+  "label_change",
+  "client_answer",
+  "conflict_choice",
+]);
+export type ChangeHistoryType = z.infer<typeof ChangeHistoryTypeSchema>;
+
+export const ChangeHistoryEntrySchema = z.object({
+  id: z.string().min(1),
+  timestamp: z.string().min(1),
+  type: ChangeHistoryTypeSchema,
+  target: z.string().trim().min(1),
+  before: z.string().trim().min(1),
+  after: z.string().trim().min(1),
+});
+export type ChangeHistoryEntry = z.infer<typeof ChangeHistoryEntrySchema>;
+
 export const AppModeSchema = z.enum(["idle", "ai", "manual"]);
 export type AppMode = z.infer<typeof AppModeSchema>;
 
@@ -601,6 +619,7 @@ export const BriefReadyStateSchema = z.object({
   checklist: z.array(ChecklistItemSchema),
   questions: z.array(ClientQuestionSchema),
   answerHistory: z.array(AnswerHistoryEntrySchema).default([]),
+  changeHistory: z.array(ChangeHistoryEntrySchema).default([]),
   hasUserEdits: z.boolean().default(false),
   lastAnalyzedAt: z.string().nullable().default(null),
 });
@@ -632,6 +651,7 @@ export function createEmptyBriefReadyState(): BriefReadyState {
     checklist: [],
     questions: [],
     answerHistory: [],
+    changeHistory: [],
     hasUserEdits: false,
     lastAnalyzedAt: null,
   };

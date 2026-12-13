@@ -106,6 +106,108 @@ export const VAGUE_TERMS: readonly VagueTermEntry[] = [
     defaultCategory: "features",
     guidance: "Unscheduled future work needing scope confirmation.",
   },
+  // Hinglish (Roman script) vague terms
+  {
+    term: "jaldi",
+    defaultCategory: "deadline",
+    guidance: "Relative Hinglish urgency ('jaldi') without a specific launch date.",
+  },
+  {
+    term: "fatafat",
+    defaultCategory: "deadline",
+    guidance: "Informal Hinglish urgency ('fatafat') without a calendar deadline.",
+  },
+  {
+    term: "thoda",
+    defaultCategory: "project_scope",
+    guidance: "Unbounded Hinglish qualifier ('thoda') needing exact scope or criteria.",
+  },
+  {
+    term: "lagbhag",
+    defaultCategory: "budget",
+    guidance: "Approximate Hinglish qualifier ('lagbhag') needing a fixed cap or range.",
+  },
+  {
+    term: "karib",
+    defaultCategory: "budget",
+    guidance: "Approximate Hinglish qualifier ('karib') needing exact figures.",
+  },
+  {
+    term: "shayad",
+    defaultCategory: "features",
+    guidance: "Tentative Hinglish qualifier ('shayad / maybe') not confirmed for launch.",
+  },
+  {
+    term: "baad mein",
+    defaultCategory: "features",
+    guidance: "Deferred Hinglish scope ('baad mein / later') needing phase boundaries.",
+  },
+  {
+    term: "aasan",
+    defaultCategory: "design_preferences",
+    guidance: "Subjective UX qualifier ('aasan / easy') needing concrete workflows.",
+  },
+  {
+    term: "badhiya",
+    defaultCategory: "design_preferences",
+    guidance: "Subjective Hinglish quality word ('badhiya') needing reference examples.",
+  },
+  {
+    term: "wagerah",
+    defaultCategory: "deliverables",
+    guidance: "Open-ended Hinglish list indicator ('wagerah / etc.') leaving deliverables undefined.",
+  },
+  {
+    term: "vagairah",
+    defaultCategory: "deliverables",
+    guidance: "Open-ended Hinglish list indicator ('vagairah / etc.') leaving deliverables undefined.",
+  },
+  // Hinglish / Hindi (Devanagari script) vague terms
+  {
+    term: "जल्दी",
+    defaultCategory: "deadline",
+    guidance: "Relative urgency ('जल्दी' / jaldi) without a target calendar date.",
+  },
+  {
+    term: "फटाफट",
+    defaultCategory: "deadline",
+    guidance: "Informal urgency ('फटाफट' / fatafat) without a concrete timeline.",
+  },
+  {
+    term: "थोड़ा",
+    defaultCategory: "project_scope",
+    guidance: "Unbounded qualifier ('थोड़ा' / thoda) needing specific scope or criteria.",
+  },
+  {
+    term: "लगभग",
+    defaultCategory: "budget",
+    guidance: "Approximate qualifier ('लगभग' / lagbhag) without a fixed budget range.",
+  },
+  {
+    term: "शायद",
+    defaultCategory: "features",
+    guidance: "Tentative qualifier ('शायद' / shayad) not confirmed for launch.",
+  },
+  {
+    term: "बाद में",
+    defaultCategory: "features",
+    guidance: "Deferred scope ('बाद में' / baad mein) needing Phase 1 vs Phase 2 confirmation.",
+  },
+  {
+    term: "आसान",
+    defaultCategory: "design_preferences",
+    guidance: "Subjective UX term ('आसान' / easy) needing concrete user flows.",
+  },
+  {
+    term: "बढ़िया",
+    defaultCategory: "design_preferences",
+    guidance: "Subjective quality term ('बढ़िया' / great) needing visual references.",
+  },
+  {
+    term: "वगैरह",
+    defaultCategory: "deliverables",
+    guidance: "Open-ended list indicator ('वगैरह' / etc.) leaving exact deliverables undefined.",
+  },
 ] as const;
 
 export interface VagueTermMatch {
@@ -125,11 +227,19 @@ function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+// JavaScript `\b` treats all non-ASCII (including Devanagari letters and combining matras)
+// as `\W`, so Devanagari terms fail with `\b`. Use Unicode letter/mark/digit boundaries instead.
+const UNICODE_WORD_BOUNDARY_BEFORE = "(?<![\\p{L}\\p{M}\\p{N}_])";
+const UNICODE_WORD_BOUNDARY_AFTER = "(?![\\p{L}\\p{M}\\p{N}_])";
+
 function buildWholeWordRegex(): RegExp {
   const sortedTerms = [...VAGUE_TERMS]
     .sort((a, b) => b.term.length - a.term.length)
     .map((entry) => escapeRegex(entry.term));
-  return new RegExp(`\\b(${sortedTerms.join("|")})\\b`, "gi");
+  return new RegExp(
+    `${UNICODE_WORD_BOUNDARY_BEFORE}(${sortedTerms.join("|")})${UNICODE_WORD_BOUNDARY_AFTER}`,
+    "giu",
+  );
 }
 
 /** Finds all whole-word occurrences of configured vague terms in `text`. */
@@ -194,6 +304,49 @@ const FILLER_WORDS = new Set([
   "page",
   "look",
   "design",
+  // Roman & Devanagari Hinglish filler words
+  "ek",
+  "hai",
+  "hain",
+  "ho",
+  "hona",
+  "honi",
+  "chahiye",
+  "karna",
+  "karo",
+  "aur",
+  "ke",
+  "liye",
+  "ka",
+  "ki",
+  "ko",
+  "mein",
+  "par",
+  "se",
+  "bhi",
+  "एक",
+  "है",
+  "हैं",
+  "हो",
+  "होना",
+  "होनी",
+  "चाहिए",
+  "करना",
+  "करो",
+  "और",
+  "के",
+  "लिए",
+  "का",
+  "की",
+  "को",
+  "में",
+  "पर",
+  "से",
+  "भी",
+  "वेबसाइट",
+  "साइट",
+  "पेज",
+  "डिज़ाइन",
 ]);
 
 /**
@@ -227,14 +380,17 @@ export function doesMeaningDependOnVagueWord(
   let remaining = point.quote;
   for (const m of vagueMatchesInQuote) {
     remaining = remaining.replace(
-      new RegExp(`\\b${escapeRegex(m.matchedText)}\\b`, "gi"),
+      new RegExp(
+        `${UNICODE_WORD_BOUNDARY_BEFORE}${escapeRegex(m.matchedText)}${UNICODE_WORD_BOUNDARY_AFTER}`,
+        "giu",
+      ),
       " ",
     );
   }
 
   const concreteTokens = remaining
     .toLowerCase()
-    .split(/[^a-z0-9]+/)
+    .split(/[^\p{L}\p{M}\p{N}]+/u)
     .filter((token) => token.length > 0 && !FILLER_WORDS.has(token));
 
   return concreteTokens.length === 0;

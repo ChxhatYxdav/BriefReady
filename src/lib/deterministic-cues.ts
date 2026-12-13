@@ -81,7 +81,8 @@ const LABELED_CUE_RULES: readonly LabeledCueRule[] = [
   },
 ];
 
-const UNCERTAIN_HINTS = /\b(around|approx|approximately|roughly|tbd|maybe|possibly|ideally)\b/i;
+const UNCERTAIN_HINTS =
+  /(?<![\p{L}\p{M}\p{N}_])(around|approx|approximately|roughly|tbd|maybe|possibly|ideally|jaldi|thoda|lagbhag|karib|shayad|baad mein|जल्दी|थोड़ा|लगभग|शायद|बाद में)(?![\p{L}\p{M}\p{N}_])/iu;
 
 /**
  * Extracts explicit labeled lines (e.g. "- Budget: $5,000", "Deadline: Nov 15")

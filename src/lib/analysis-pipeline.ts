@@ -237,6 +237,7 @@ export function runVerifiedAnalysisPipeline(
     checklist,
     questions,
     answerHistory: [],
+    changeHistory: [],
     hasUserEdits: false,
     lastAnalyzedAt: options?.analyzedAt ?? new Date().toISOString(),
   };
@@ -331,6 +332,7 @@ export function runManualAnalysisPipeline(
     checklist,
     questions,
     answerHistory: [],
+    changeHistory: [],
     hasUserEdits: false,
     lastAnalyzedAt: options?.analyzedAt ?? new Date().toISOString(),
   };

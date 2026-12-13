@@ -1,9 +1,17 @@
 "use client";
 
+import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { RotateCcw, Zap } from "lucide-react";
 import { useBriefReady } from "@/components/BriefReadyProvider";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
@@ -21,6 +29,7 @@ export function AppHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const { hydrated, state, draftInputText, clearAll } = useBriefReady();
+  const [confirmClearOpen, setConfirmClearOpen] = React.useState(false);
 
   const hasContent =
     hydrated && (state.mode !== "idle" || draftInputText.trim().length > 0);
@@ -39,7 +48,12 @@ export function AppHeader() {
     : 0;
   const totalDeliverables = hydrated ? state.checklist.length : 0;
 
-  const handleClearAll = () => {
+  const handleRequestClearAll = () => {
+    setConfirmClearOpen(true);
+  };
+
+  const handleConfirmClearAll = () => {
+    setConfirmClearOpen(false);
     clearAll();
     if (pathname !== "/") {
       router.push("/");
@@ -76,7 +90,7 @@ export function AppHeader() {
           {hasContent && (
             <button
               type="button"
-              onClick={handleClearAll}
+              onClick={handleRequestClearAll}
               className="lg:hidden inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -90,7 +104,9 @@ export function AppHeader() {
           className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-1 gap-2"
         >
           {NAV_ITEMS.map((item) => {
-            const isActive = pathname === item.href;
+            const isActive =
+              pathname === item.href ||
+              (item.href === "/brief" && pathname.startsWith("/brief/"));
             return (
               <Link
                 key={item.href}
@@ -188,7 +204,7 @@ export function AppHeader() {
         {hasContent && (
           <button
             type="button"
-            onClick={handleClearAll}
+            onClick={handleRequestClearAll}
             className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-700/80 bg-slate-800/60 px-4 py-2.5 text-xs font-semibold text-on-primary-container transition-colors hover:border-secondary-fixed-dim/50 hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -196,6 +212,33 @@ export function AppHeader() {
           </button>
         )}
       </div>
+
+      <Dialog open={confirmClearOpen} onOpenChange={setConfirmClearOpen}>
+        <DialogContent>
+          <DialogTitle>Clear all workspace data?</DialogTitle>
+          <DialogDescription>
+            This removes your pasted client message, extracted review items,
+            brief edits, recorded client answers, and change history from this
+            browser. This cannot be undone.
+          </DialogDescription>
+          <div className="mt-6 flex justify-end gap-3">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setConfirmClearOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleConfirmClearAll}
+            >
+              Confirm clear all
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </aside>
   );
 }

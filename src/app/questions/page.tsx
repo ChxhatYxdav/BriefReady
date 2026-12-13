@@ -16,6 +16,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useBriefReady } from "@/components/BriefReadyProvider";
+import { ChangeHistoryPanel } from "@/components/ChangeHistoryPanel";
 import { EmptyAnalysisState } from "@/components/EmptyAnalysisState";
 import { FormatToggle } from "@/components/FormatToggle";
 import { ProvenanceBadge } from "@/components/StatusBadge";
@@ -585,6 +586,8 @@ export default function QuestionsPage() {
           )}
         </div>
       </section>
+
+      <ChangeHistoryPanel entries={state.changeHistory} />
     </main>
   );
 }

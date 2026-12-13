@@ -259,4 +259,91 @@ describe("state-mutations provenance, answer cascade, and conflicts", () => {
     );
     expect(updatedCreep.scopeCreepItems[0].status).toBe("approved_change");
   });
+
+  it("records edit, label_change, client_answer, and conflict_choice in changeHistory with timestamp, before, and after", () => {
+    const request =
+      "Keep it a 1-page site with modern design. Also separate Home and Contact pages.";
+    let state = runVerifiedAnalysisPipeline(request, {
+      executiveSummary: "",
+      points: [
+        {
+          category: "design_preferences",
+          status: "Partially Specified",
+          label: "Modern look",
+          value: "modern design",
+          quote: "modern design",
+          reason: "Subjective styling.",
+          dependsOnVagueWord: true,
+        },
+      ],
+      conflicts: [
+        {
+          category: "pages",
+          description: "1-page vs 2 pages.",
+          optionA: { label: "1-page site", quote: "1-page site" },
+          optionB: {
+            label: "Home and Contact",
+            quote: "Home and Contact pages",
+          },
+        },
+      ],
+      questions: [],
+      risks: [],
+      scopeCreep: [],
+    });
+
+    // 1. Label / status change on Review
+    const designPoint = state.points.find(
+      (p) => p.category === "design_preferences",
+    )!;
+    state = updatePointInState(state, {
+      pointId: designPoint.id,
+      status: "Confirmed",
+      label: "Editorial minimal aesthetic",
+      value: "Warm editorial palette",
+    });
+
+    // 2. Conflict choice
+    state = resolveConflictInState(state, state.conflicts[0].id, "chose_b");
+
+    // 3. Direct Brief edit
+    state = updateBriefFieldInState(state, "budget", "$4,000 fixed");
+
+    // 4. Recorded client answer
+    const budgetQ = state.questions.find((q) => q.category === "revisions")!;
+    state = recordQuestionAnswerInState(
+      state,
+      budgetQ.id,
+      "2 rounds of design revisions",
+    );
+
+    expect(state.changeHistory).toHaveLength(4);
+    expect(state.changeHistory.map((e) => e.type)).toEqual([
+      "label_change",
+      "conflict_choice",
+      "edit",
+      "client_answer",
+    ]);
+
+    expect(state.changeHistory[0].before).toContain(
+      "[Partially Specified] Modern look",
+    );
+    expect(state.changeHistory[0].after).toContain(
+      "[Confirmed] Editorial minimal aesthetic: Warm editorial palette",
+    );
+
+    expect(state.changeHistory[1].before).toContain("Unresolved");
+    expect(state.changeHistory[1].after).toContain("Option B (Home and Contact)");
+
+    expect(state.changeHistory[2].target).toBe("Brief · Budget");
+    expect(state.changeHistory[2].before).toBe(TO_BE_CONFIRMED);
+    expect(state.changeHistory[2].after).toBe("$4,000 fixed");
+
+    expect(state.changeHistory[3].before).toContain("No answer recorded");
+    expect(state.changeHistory[3].after).toContain("2 rounds of design revisions");
+    for (const entry of state.changeHistory) {
+      expect(Number.isNaN(Date.parse(entry.timestamp))).toBe(false);
+    }
+    expect(BriefReadyStateSchema.safeParse(state).success).toBe(true);
+  });
 });

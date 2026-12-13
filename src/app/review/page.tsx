@@ -14,6 +14,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { useBriefReady } from "@/components/BriefReadyProvider";
+import { ChangeHistoryPanel } from "@/components/ChangeHistoryPanel";
 import { EmptyAnalysisState } from "@/components/EmptyAnalysisState";
 import {
   OriginalRequestPane,
@@ -1056,6 +1057,8 @@ export default function ReviewPage() {
           )}
         </section>
       </div>
+
+      <ChangeHistoryPanel entries={state.changeHistory} />
     </main>
   );
 }

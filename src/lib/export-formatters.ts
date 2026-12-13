@@ -2,11 +2,179 @@ import {
   BRIEF_CATEGORIES,
   ORIGIN_LABELS,
   TO_BE_CONFIRMED,
+  type BriefCategory,
   type BriefReadyState,
   type ClientQuestion,
 } from "@/lib/schemas";
 
 export type CopyFormat = "markdown" | "text";
+
+export interface ConfirmedBriefFieldExport {
+  category: BriefCategory;
+  label: string;
+  value: string;
+  isConfirmed: boolean;
+}
+
+export interface ConfirmedChecklistExportItem {
+  id: string;
+  text: string;
+  checked: boolean;
+}
+
+export interface ConfirmedScopeChangeExportItem {
+  id: string;
+  categoryLabel: string;
+  title: string;
+  description: string;
+  costImplication: string;
+  deadlineImplication: string;
+}
+
+export interface ConfirmedBriefDocument {
+  title: string;
+  exportedAtIso: string;
+  confirmedFieldCount: number;
+  totalFieldCount: number;
+  executiveSummary: string;
+  executiveSummaryConfirmed: boolean;
+  fields: ConfirmedBriefFieldExport[];
+  deliverables: ConfirmedChecklistExportItem[];
+  deliverablesFallback: string | null;
+  approvedScopeChanges: ConfirmedScopeChangeExportItem[];
+}
+
+function isFieldConfirmedForExport(
+  field: BriefReadyState["briefFields"][number],
+  unconfirmedConflictCategories: Set<BriefCategory>,
+): boolean {
+  const trimmed = field.value.trim();
+  if (!trimmed || trimmed === TO_BE_CONFIRMED) {
+    return false;
+  }
+
+  // "edited_by_you" and "client_clarification" explicitly override prior ambiguity;
+  // "to_be_confirmed" and "chosen_by_you" ("Chosen by you, confirm with client") are not confirmed.
+  if (field.origin === "edited_by_you" || field.origin === "client_clarification") {
+    return true;
+  }
+
+  if (field.origin === "to_be_confirmed" || field.origin === "chosen_by_you") {
+    return false;
+  }
+
+  return !unconfirmedConflictCategories.has(field.category);
+}
+
+/**
+ * Builds a strict Confirmed-only snapshot of the Project Brief for DOCX and
+ * Print-Friendly / PDF export.
+ *
+ * Rules:
+ * - Only Confirmed fields, Confirmed deliverables, and explicitly Approved scope changes appear.
+ * - Partially Specified wording, Missing items, unresolved or tentatively chosen conflicts
+ *   ("chosen_by_you"), Delivery Risks, Unresolved Questions, and unapproved scope creep are excluded.
+ * - Every non-confirmed section or category displays "To be confirmed".
+ */
+export function buildConfirmedBriefDocument(
+  state: BriefReadyState,
+  exportedAtIso = new Date().toISOString(),
+): ConfirmedBriefDocument {
+  const unconfirmedConflictCategories = new Set<BriefCategory>(
+    state.conflicts
+      .filter((c) => c.resolution !== "client_clarification")
+      .map((c) => c.category),
+  );
+
+  const fields: ConfirmedBriefFieldExport[] = state.briefFields.map((field) => {
+    const confirmed = isFieldConfirmedForExport(
+      field,
+      unconfirmedConflictCategories,
+    );
+    return {
+      category: field.category,
+      label: field.label,
+      value: confirmed ? field.value.trim() : TO_BE_CONFIRMED,
+      isConfirmed: confirmed,
+    };
+  });
+
+  const confirmedFields = fields.filter((f) => f.isConfirmed);
+
+  let executiveSummary = TO_BE_CONFIRMED;
+  let executiveSummaryConfirmed = false;
+
+  if (
+    state.executiveSummaryOrigin === "edited_by_you" &&
+    state.executiveSummary.trim() &&
+    state.executiveSummary.trim() !== TO_BE_CONFIRMED
+  ) {
+    executiveSummary = state.executiveSummary.trim();
+    executiveSummaryConfirmed = true;
+  } else if (confirmedFields.length > 0) {
+    const summaryParts = confirmedFields
+      .slice(0, 5)
+      .map((f) => `${f.label}: ${f.value}`);
+    const remainder = confirmedFields.length - summaryParts.length;
+    executiveSummary =
+      remainder > 0
+        ? `${summaryParts.join(". ")}. (+${remainder} additional confirmed specification${remainder === 1 ? "" : "s"} below.)`
+        : `${summaryParts.join(". ")}.`;
+    executiveSummaryConfirmed = true;
+  }
+
+  // Exclude quote-derived checklist items belonging to categories that currently have
+  // an unconfirmed conflict unless overridden by explicit user edit or client clarification.
+  const excludedDeliverableTexts = new Set<string>();
+  for (const point of state.points) {
+    if (
+      unconfirmedConflictCategories.has(point.category) &&
+      point.origin === "client_quote" &&
+      point.value
+    ) {
+      excludedDeliverableTexts.add(point.value.trim().toLowerCase());
+    }
+  }
+
+  const deliverables: ConfirmedChecklistExportItem[] = state.checklist
+    .filter((item) => {
+      if (item.origin !== "client_quote") {
+        return true;
+      }
+      return !excludedDeliverableTexts.has(item.text.trim().toLowerCase());
+    })
+    .map((item) => ({
+      id: item.id,
+      text: item.text,
+      checked: item.checked,
+    }));
+
+  const approvedScopeChanges: ConfirmedScopeChangeExportItem[] = (
+    state.scopeCreepItems ?? []
+  )
+    .filter((item) => item.status === "approved_change")
+    .map((item) => ({
+      id: item.id,
+      categoryLabel: BRIEF_CATEGORIES[item.category].label,
+      title: item.title,
+      description: item.description,
+      costImplication: item.costImplication,
+      deadlineImplication: item.deadlineImplication,
+    }));
+
+  return {
+    title: "Project Brief",
+    exportedAtIso,
+    confirmedFieldCount: confirmedFields.length,
+    totalFieldCount: fields.length,
+    executiveSummary,
+    executiveSummaryConfirmed,
+    fields,
+    deliverables,
+    deliverablesFallback: deliverables.length === 0 ? TO_BE_CONFIRMED : null,
+    approvedScopeChanges,
+  };
+}
 
 function formatOriginSuffix(
   origin: BriefReadyState["briefFields"][number]["origin"],

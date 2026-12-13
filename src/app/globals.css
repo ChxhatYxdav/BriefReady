@@ -51,9 +51,9 @@
   --color-outline: #777587;
   --color-outline-variant: #c7c4d8;
 
-  --font-headline: var(--font-outfit), system-ui, sans-serif;
-  --font-body: var(--font-plus-jakarta), system-ui, sans-serif;
-  --font-sans: var(--font-plus-jakarta), system-ui, sans-serif;
+  --font-headline: var(--font-outfit), var(--font-devanagari), "Nirmala UI", "Kohinoor Devanagari", "Mangal", system-ui, sans-serif;
+  --font-body: var(--font-plus-jakarta), var(--font-devanagari), "Nirmala UI", "Kohinoor Devanagari", "Mangal", system-ui, sans-serif;
+  --font-sans: var(--font-plus-jakarta), var(--font-devanagari), "Nirmala UI", "Kohinoor Devanagari", "Mangal", system-ui, sans-serif;
 }
 
 body {
@@ -69,9 +69,12 @@ body {
     0 2px 8px -2px rgba(11, 28, 48, 0.04);
 }
 
+@page {
+  margin: 14mm;
+}
+
 @media print {
   aside[aria-label="Workspace Sidebar"],
-  header,
   .no-print {
     display: none !important;
   }
@@ -79,6 +82,8 @@ body {
   body {
     background-color: #ffffff !important;
     display: block !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
   main {

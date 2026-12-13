@@ -18,7 +18,7 @@ export function detectDeterministicConflicts(
   // 1. Check budget contradictions: two distinct currency amounts in budget points or text.
   if (!coveredCategories.has("budget")) {
     const budgetAmounts = Array.from(
-      originalText.matchAll(/\$\s?\d[\d,]*(?:\.\d+)?k?\b/gi),
+      originalText.matchAll(/(?:[$₹]|Rs\.?\s?)\s?\d[\d,]*(?:\.\d+)?k?(?![\p{L}\p{M}\p{N}_])/giu),
     ).map((m) => ({
       text: m[0],
       start: m.index ?? 0,

@@ -10,13 +10,65 @@ import {
   TO_BE_CONFIRMED,
   type BriefCategory,
   type BriefReadyState,
+  type ChangeHistoryEntry,
+  type ChangeHistoryType,
   type ChecklistItem,
   type ClientQuestion,
+  type ConflictItem,
   type PointStatus,
   type ScopeCreepStatus,
   type VerifiedPoint,
 } from "@/lib/schemas";
 import { findVagueTerms } from "@/lib/vague-words";
+
+function createChangeEntry(
+  type: ChangeHistoryType,
+  target: string,
+  before: string,
+  after: string,
+  timestamp = new Date().toISOString(),
+): ChangeHistoryEntry {
+  return {
+    id: `chg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    timestamp,
+    type,
+    target,
+    before: before.trim() || "—",
+    after: after.trim() || "—",
+  };
+}
+
+function appendChangeHistory(
+  state: BriefReadyState,
+  entry: ChangeHistoryEntry | null,
+): ChangeHistoryEntry[] {
+  const existing = state.changeHistory ?? [];
+  if (!entry || entry.before === entry.after) {
+    return existing;
+  }
+  return [...existing, entry];
+}
+
+function formatPointSnapshot(point: {
+  status: PointStatus;
+  label: string;
+  value: string | null;
+}): string {
+  return `[${point.status}] ${point.label}: ${point.value ?? "—"}`;
+}
+
+function formatConflictResolution(conflict: ConflictItem): string {
+  if (conflict.resolution === "chose_a") {
+    return `Option A (${conflict.optionA.label})`;
+  }
+  if (conflict.resolution === "chose_b") {
+    return `Option B (${conflict.optionB.label})`;
+  }
+  if (conflict.resolution === "client_clarification") {
+    return `Client clarification (${conflict.resolvedValue ?? "—"})`;
+  }
+  return "Unresolved (To be confirmed)";
+}
 
 function mergeChecklistPreservingUserItems(
   points: VerifiedPoint[],
@@ -129,16 +181,22 @@ export function updatePointInState(
   state: BriefReadyState,
   input: UpdatePointInput,
 ): BriefReadyState {
+  const prevPoint = state.points.find((point) => point.id === input.pointId);
+  if (!prevPoint) {
+    return state;
+  }
+
   const trimmedLabel = input.label.trim();
   const trimmedValue = input.value?.trim() ?? "";
 
+  let updatedPoint: VerifiedPoint = prevPoint;
   const nextPoints: VerifiedPoint[] = state.points.map((point) => {
     if (point.id !== input.pointId) {
       return point;
     }
 
     if (input.status === "Missing") {
-      return {
+      updatedPoint = {
         ...point,
         status: "Missing",
         label: trimmedLabel || BRIEF_CATEGORIES[point.category].label,
@@ -152,9 +210,10 @@ export function updatePointInState(
         origin: "edited_by_you",
         flaggedVagueTerms: [],
       };
+      return updatedPoint;
     }
 
-    return {
+    updatedPoint = {
       ...point,
       status: input.status,
       label: trimmedLabel || point.label,
@@ -167,13 +226,31 @@ export function updatePointInState(
       flaggedVagueTerms:
         input.status === "Confirmed" ? [] : point.flaggedVagueTerms,
     };
+    return updatedPoint;
   });
+
+  const beforeText = formatPointSnapshot(prevPoint);
+  const afterText = formatPointSnapshot(updatedPoint);
+  if (beforeText === afterText) {
+    return state;
+  }
+
+  const isLabelOrStatusChange =
+    prevPoint.status !== updatedPoint.status ||
+    prevPoint.label !== updatedPoint.label;
+  const changeEntry = createChangeEntry(
+    isLabelOrStatusChange ? "label_change" : "edit",
+    `Review · ${BRIEF_CATEGORIES[prevPoint.category].label}`,
+    beforeText,
+    afterText,
+  );
 
   return recomputeExecutiveAndRisks({
     ...state,
     points: nextPoints,
     briefFields: mergeBriefFieldsPreservingClarifications(nextPoints, state),
     checklist: mergeChecklistPreservingUserItems(nextPoints, state),
+    changeHistory: appendChangeHistory(state, changeEntry),
     hasUserEdits: true,
   });
 }
@@ -219,11 +296,19 @@ export function addManualPointInState(
   );
   const nextPoints = [...withoutMissingForCategory, newPoint];
 
+  const changeEntry = createChangeEntry(
+    "label_change",
+    `Review · ${BRIEF_CATEGORIES[input.category].label}`,
+    "Not in review",
+    formatPointSnapshot(newPoint),
+  );
+
   return recomputeExecutiveAndRisks({
     ...state,
     points: nextPoints,
     briefFields: mergeBriefFieldsPreservingClarifications(nextPoints, state),
     checklist: mergeChecklistPreservingUserItems(nextPoints, state),
+    changeHistory: appendChangeHistory(state, changeEntry),
     hasUserEdits: true,
   });
 }
@@ -238,10 +323,23 @@ export function updateExecutiveSummaryInState(
     return state;
   }
 
+  const beforeSummary = state.executiveSummary.trim() || TO_BE_CONFIRMED;
+  if (beforeSummary === trimmed) {
+    return state;
+  }
+
+  const changeEntry = createChangeEntry(
+    "edit",
+    "Brief · Executive Summary",
+    beforeSummary,
+    trimmed,
+  );
+
   return {
     ...state,
     executiveSummary: trimmed,
     executiveSummaryOrigin: "edited_by_you",
+    changeHistory: appendChangeHistory(state, changeEntry),
     hasUserEdits: true,
   };
 }
@@ -258,6 +356,12 @@ export function updateBriefFieldInState(
 ): BriefReadyState {
   const trimmed = nextValue.trim();
   const isUnresolved = !trimmed || trimmed === TO_BE_CONFIRMED;
+  const targetField = state.briefFields.find((f) => f.category === category);
+  const resolvedAfter = isUnresolved ? TO_BE_CONFIRMED : trimmed;
+
+  if (targetField && targetField.value === resolvedAfter) {
+    return state;
+  }
 
   const briefFields = state.briefFields.map((field) => {
     if (field.category !== category) {
@@ -265,16 +369,26 @@ export function updateBriefFieldInState(
     }
     return {
       ...field,
-      value: isUnresolved ? TO_BE_CONFIRMED : trimmed,
+      value: resolvedAfter,
       origin: isUnresolved
         ? ("to_be_confirmed" as const)
         : ("edited_by_you" as const),
     };
   });
 
+  const changeEntry = targetField
+    ? createChangeEntry(
+        "edit",
+        `Brief · ${targetField.label}`,
+        targetField.value,
+        resolvedAfter,
+      )
+    : null;
+
   return {
     ...state,
     briefFields,
+    changeHistory: appendChangeHistory(state, changeEntry),
     hasUserEdits: true,
   };
 }
@@ -283,11 +397,24 @@ export function toggleChecklistItemInState(
   state: BriefReadyState,
   itemId: string,
 ): BriefReadyState {
+  const targetItem = state.checklist.find((item) => item.id === itemId);
+  if (!targetItem) {
+    return state;
+  }
+
+  const changeEntry = createChangeEntry(
+    "edit",
+    `Deliverable · ${targetItem.text}`,
+    targetItem.checked ? "Checked" : "Unchecked",
+    targetItem.checked ? "Unchecked" : "Checked",
+  );
+
   return {
     ...state,
     checklist: state.checklist.map((item) =>
       item.id === itemId ? { ...item, checked: !item.checked } : item,
     ),
+    changeHistory: appendChangeHistory(state, changeEntry),
     hasUserEdits: true,
   };
 }
@@ -309,9 +436,17 @@ export function addChecklistItemInState(
     origin: "added_by_you",
   };
 
+  const changeEntry = createChangeEntry(
+    "edit",
+    "Deliverables Checklist",
+    "Not listed",
+    `Added: ${trimmed}`,
+  );
+
   return {
     ...state,
     checklist: [...state.checklist, newItem],
+    changeHistory: appendChangeHistory(state, changeEntry),
     hasUserEdits: true,
   };
 }
@@ -320,9 +455,22 @@ export function removeChecklistItemInState(
   state: BriefReadyState,
   itemId: string,
 ): BriefReadyState {
+  const targetItem = state.checklist.find((item) => item.id === itemId);
+  if (!targetItem) {
+    return state;
+  }
+
+  const changeEntry = createChangeEntry(
+    "edit",
+    "Deliverables Checklist",
+    targetItem.text,
+    "Removed",
+  );
+
   return {
     ...state,
     checklist: state.checklist.filter((item) => item.id !== itemId),
+    changeHistory: appendChangeHistory(state, changeEntry),
     hasUserEdits: true,
   };
 }
@@ -333,9 +481,17 @@ export function editQuestionInState(
   nextText: string,
 ): BriefReadyState {
   const trimmed = nextText.trim();
-  if (!trimmed) {
+  const targetQuestion = state.questions.find((q) => q.id === questionId);
+  if (!trimmed || !targetQuestion || targetQuestion.text === trimmed) {
     return state;
   }
+
+  const changeEntry = createChangeEntry(
+    "edit",
+    `Question · ${BRIEF_CATEGORIES[targetQuestion.category].label}`,
+    targetQuestion.text,
+    trimmed,
+  );
 
   return {
     ...state,
@@ -344,6 +500,7 @@ export function editQuestionInState(
         ? { ...q, text: trimmed, origin: "edited_by_you" }
         : q,
     ),
+    changeHistory: appendChangeHistory(state, changeEntry),
     hasUserEdits: true,
   };
 }
@@ -352,9 +509,22 @@ export function removeQuestionInState(
   state: BriefReadyState,
   questionId: string,
 ): BriefReadyState {
+  const targetQuestion = state.questions.find((q) => q.id === questionId);
+  if (!targetQuestion) {
+    return state;
+  }
+
+  const changeEntry = createChangeEntry(
+    "edit",
+    `Question · ${BRIEF_CATEGORIES[targetQuestion.category].label}`,
+    targetQuestion.text,
+    "Removed",
+  );
+
   return {
     ...state,
     questions: state.questions.filter((q) => q.id !== questionId),
+    changeHistory: appendChangeHistory(state, changeEntry),
     hasUserEdits: true,
   };
 }
@@ -385,9 +555,17 @@ export function addQuestionInState(
     answeredAt: null,
   };
 
+  const changeEntry = createChangeEntry(
+    "edit",
+    `Question · ${meta.label}`,
+    "Not asked",
+    trimmed,
+  );
+
   return {
     ...state,
     questions: sortQuestionsByPriority([...state.questions, newQuestion]),
+    changeHistory: appendChangeHistory(state, changeEntry),
     hasUserEdits: true,
   };
 }
@@ -554,6 +732,19 @@ export function recordQuestionAnswerInState(
     },
   ];
 
+  const beforeAnswer = targetQuestion.clientAnswer
+    ? `"${targetQuestion.clientAnswer}" (${targetQuestion.resolved ? "Resolved" : "Unresolved"})`
+    : "No answer recorded (Unresolved)";
+  const afterAnswer = `"${trimmed}" (${recalculatedStatus === "Confirmed" ? "Resolved" : "Partially Specified"})`;
+
+  const changeEntry = createChangeEntry(
+    "client_answer",
+    `Client Answer · ${BRIEF_CATEGORIES[targetQuestion.category].label}`,
+    beforeAnswer,
+    afterAnswer,
+    nowIso,
+  );
+
   return recomputeExecutiveAndRisks({
     ...state,
     points: nextPoints,
@@ -562,6 +753,7 @@ export function recordQuestionAnswerInState(
     checklist: nextChecklist,
     questions: nextQuestions,
     answerHistory: nextAnswerHistory,
+    changeHistory: appendChangeHistory(state, changeEntry),
     hasUserEdits: true,
   });
 }
@@ -571,14 +763,27 @@ export function reopenQuestionInState(
   state: BriefReadyState,
   questionId: string,
 ): BriefReadyState {
+  const targetQuestion = state.questions.find((q) => q.id === questionId);
+  if (!targetQuestion || !targetQuestion.resolved) {
+    return state;
+  }
+
   const nextQuestions = sortQuestionsByPriority(
     state.questions.map((q) =>
       q.id === questionId ? { ...q, resolved: false } : q,
     ),
   );
+  const changeEntry = createChangeEntry(
+    "label_change",
+    `Question · ${BRIEF_CATEGORIES[targetQuestion.category].label}`,
+    "Resolved",
+    "Unresolved (reopened)",
+  );
+
   return {
     ...state,
     questions: nextQuestions,
+    changeHistory: appendChangeHistory(state, changeEntry),
     hasUserEdits: true,
   };
 }
@@ -594,17 +799,24 @@ export function resolveConflictInState(
   conflictId: string,
   resolution: "unresolved" | "chose_a" | "chose_b",
 ): BriefReadyState {
+  const targetConflict = state.conflicts.find((c) => c.id === conflictId);
+  if (!targetConflict) {
+    return state;
+  }
+
+  let updatedConflict = targetConflict;
   const nextConflicts = state.conflicts.map((conflict) => {
     if (conflict.id !== conflictId) {
       return conflict;
     }
 
     if (resolution === "unresolved") {
-      return {
+      updatedConflict = {
         ...conflict,
         resolution: "unresolved" as const,
         resolvedValue: null,
       };
+      return updatedConflict;
     }
 
     const chosenLabel =
@@ -612,12 +824,26 @@ export function resolveConflictInState(
         ? conflict.optionA.label
         : conflict.optionB.label;
 
-    return {
+    updatedConflict = {
       ...conflict,
       resolution,
       resolvedValue: chosenLabel,
     };
+    return updatedConflict;
   });
+
+  const beforeChoice = formatConflictResolution(targetConflict);
+  const afterChoice = formatConflictResolution(updatedConflict);
+  if (beforeChoice === afterChoice) {
+    return state;
+  }
+
+  const changeEntry = createChangeEntry(
+    "conflict_choice",
+    `Conflict · ${BRIEF_CATEGORIES[targetConflict.category].label}`,
+    beforeChoice,
+    afterChoice,
+  );
 
   const stateWithConflicts: BriefReadyState = {
     ...state,
@@ -634,6 +860,7 @@ export function resolveConflictInState(
       state.points,
       stateWithConflicts,
     ),
+    changeHistory: appendChangeHistory(state, changeEntry),
     hasUserEdits: true,
   });
 }
@@ -644,11 +871,24 @@ export function updateScopeCreepStatusInState(
   itemId: string,
   status: ScopeCreepStatus,
 ): BriefReadyState {
+  const targetItem = state.scopeCreepItems.find((item) => item.id === itemId);
+  if (!targetItem || targetItem.status === status) {
+    return state;
+  }
+
+  const changeEntry = createChangeEntry(
+    "label_change",
+    `Scope Change · ${targetItem.title}`,
+    targetItem.status,
+    status,
+  );
+
   return {
     ...state,
     scopeCreepItems: state.scopeCreepItems.map((item) =>
       item.id === itemId ? { ...item, status } : item,
     ),
+    changeHistory: appendChangeHistory(state, changeEntry),
     hasUserEdits: true,
   };
 }
