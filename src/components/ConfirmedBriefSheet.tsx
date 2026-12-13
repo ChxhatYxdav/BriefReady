@@ -57,7 +57,7 @@ export function ConfirmedBriefSheet({ doc }: { doc: ConfirmedBriefDocument }) {
         <h2 className="mb-3 border-b border-outline-variant/60 pb-1.5 font-headline text-lg font-bold text-primary">
           Project Specifications
         </h2>
-        <div className="overflow-hidden rounded-lg border border-outline-variant/80">
+        <div className="overflow-x-auto rounded-lg border border-outline-variant/80">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
               <tr className="bg-surface-container-low text-xs font-bold uppercase tracking-wider text-on-surface">

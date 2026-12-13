@@ -63,25 +63,25 @@ export function AppHeader() {
   return (
     <aside
       aria-label="Workspace Sidebar"
-      className="w-full lg:w-72 xl:w-80 shrink-0 bg-slate-900 text-white flex flex-col justify-between p-5 sm:p-6 lg:min-h-screen lg:sticky lg:top-0 lg:h-screen z-30 shadow-xl"
+      className="w-full lg:w-72 xl:w-80 shrink-0 bg-slate-900 text-white flex flex-col justify-between p-4 sm:p-6 lg:min-h-screen lg:sticky lg:top-0 lg:h-screen z-30 shadow-xl"
     >
       <div>
-        <div className="mb-6 lg:mb-8 flex items-center justify-between gap-3">
+        <div className="mb-4 sm:mb-6 lg:mb-8 flex items-center justify-between gap-3">
           <Link
             href="/"
-            className="flex items-center gap-3 group rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            className="flex items-center gap-2.5 sm:gap-3 group rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/25 bg-white/15 shadow-sm backdrop-blur-sm transition-colors group-hover:bg-white/25">
+            <div className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-white/25 bg-white/15 shadow-sm backdrop-blur-sm transition-colors group-hover:bg-white/25">
               <Zap
                 className="h-5 w-5 text-tertiary-fixed"
                 aria-hidden="true"
               />
             </div>
             <div>
-              <span className="block font-headline text-2xl font-bold leading-none tracking-tight text-white">
+              <span className="block font-headline text-xl sm:text-2xl font-bold leading-none tracking-tight text-white">
                 BriefReady
               </span>
-              <span className="mt-1 block text-[11px] font-medium uppercase tracking-wide text-on-primary-container">
+              <span className="mt-1 block text-[10px] sm:text-[11px] font-medium uppercase tracking-wide text-on-primary-container">
                 Scope Clarity Studio
               </span>
             </div>
@@ -91,7 +91,7 @@ export function AppHeader() {
             <button
               type="button"
               onClick={handleRequestClearAll}
-              className="lg:hidden inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white cursor-pointer"
+              className="lg:hidden inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Clear all</span>
@@ -113,7 +113,7 @@ export function AppHeader() {
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-3 w-full px-3.5 py-2.5 lg:px-4 lg:py-3 rounded-xl text-left text-sm transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white",
+                  "flex items-center gap-2.5 sm:gap-3 w-full min-h-[42px] px-3 py-2 lg:px-4 lg:py-3 rounded-xl text-left text-sm transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white",
                   isActive
                     ? "bg-white text-primary shadow-md font-semibold"
                     : "text-on-primary-container hover:bg-white/10 hover:text-white font-medium",
@@ -134,6 +134,20 @@ export function AppHeader() {
             );
           })}
         </nav>
+
+        {hydrated && state.mode !== "idle" && (
+          <div className="lg:hidden mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-700/60 bg-slate-800/75 px-3 py-2 text-[11px]">
+            <span className="font-semibold text-tertiary-fixed tabular-nums">
+              {confirmedCount} Confirmed
+            </span>
+            <span className="font-semibold text-amber-300 tabular-nums">
+              {partialCount} Partial
+            </span>
+            <span className="font-semibold text-secondary-fixed-dim tabular-nums">
+              {missingCount} Missing
+            </span>
+          </div>
+        )}
       </div>
 
       <div className="hidden lg:block mt-8 space-y-3">

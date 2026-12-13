@@ -280,6 +280,11 @@ test.describe("BriefReady End-to-End Flow", () => {
   }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/");
+    await page.getByRole("button", { name: "Add attachment" }).click();
+    await expect(
+      page.getByRole("menu", { name: "Attachment options" }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Analyse" })).toBeVisible();
     const hasHorizontalOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
     );
@@ -404,6 +409,20 @@ test.describe("BriefReady End-to-End Flow", () => {
     const docxBuffer = await Packer.toBuffer(doc);
 
     await page.goto("/");
+
+    // Verify (+) button reveals attachment options on demand
+    await page.getByRole("button", { name: "Add attachment" }).click();
+    await expect(page.getByText("What would you like to add?")).toBeVisible();
+    await expect(
+      page.getByRole("menuitem", { name: /PDF document/i }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("menuitem", { name: /Word doc/i }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("menuitem", { name: /Screenshot or image/i }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
 
     // 1. Real DOCX extraction via POST /api/extract-file
     const fileInput = page.getByLabel("Upload PDF, DOC, DOCX, or image");

@@ -78,7 +78,7 @@ export default function ReviewPage() {
 
   if (!hydrated) {
     return (
-      <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8 md:px-10 md:py-12">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6 md:px-10 md:py-10">
         <p className="text-sm text-on-surface-variant">Loading saved review…</p>
       </main>
     );
@@ -207,7 +207,7 @@ export default function ReviewPage() {
   ];
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8 md:px-10 md:py-12">
+    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6 md:px-10 md:py-10">
       <div className="mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div className="max-w-2xl">
           <span className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-primary-fixed px-3 py-1 text-xs font-semibold uppercase tracking-wider text-primary">
