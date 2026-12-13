@@ -248,9 +248,14 @@ test.describe("BriefReady End-to-End Flow", () => {
     ).toBeVisible();
     await expect(page.getByText("$5,500").first()).toBeVisible();
 
-    // 5. Overwrite confirmation dialog & Clear all confirmation on Request screen
+    // 5. Request box stays clean after navigation/reload, Overwrite confirmation & Clear all confirmation
     await page.getByRole("link", { name: "Request" }).click();
     await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByLabel("Client message")).toHaveValue("");
+
+    await page
+      .getByLabel("Client message")
+      .fill("New client request: add a booking page.");
     await page.getByRole("button", { name: "Analyse" }).click();
     await expect(
       page.getByRole("heading", { name: "Replace your edited draft?" }),

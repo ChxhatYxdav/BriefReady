@@ -15,7 +15,6 @@ import {
   clearStoredBriefReadyData,
   loadBaselineScopeText,
   loadBriefReadyState,
-  loadDraftInputText,
   saveBaselineScopeText,
   saveBriefReadyState,
   saveDraftInputText,
@@ -63,11 +62,10 @@ const storeListeners = new Set<() => void>();
 function getClientSnapshot(): StoreSnapshot {
   if (!clientSnapshot) {
     const savedState = loadBriefReadyState();
-    const savedInput = loadDraftInputText();
     const savedBaseline = loadBaselineScopeText();
     clientSnapshot = {
       state: savedState,
-      draftInputText: savedInput || savedState.originalText,
+      draftInputText: "",
       baselineScopeText: savedBaseline || savedState.baselineScopeText,
       analysisNotice: null,
     };
@@ -84,11 +82,10 @@ function subscribeStore(listener: () => void): () => void {
 
   const handleStorage = () => {
     const savedState = loadBriefReadyState();
-    const savedInput = loadDraftInputText();
     const savedBaseline = loadBaselineScopeText();
     clientSnapshot = {
       state: savedState,
-      draftInputText: savedInput || savedState.originalText,
+      draftInputText: clientSnapshot?.draftInputText ?? "",
       baselineScopeText: savedBaseline || savedState.baselineScopeText,
       analysisNotice: clientSnapshot?.analysisNotice ?? null,
     };
@@ -173,11 +170,11 @@ export function BriefReadyProvider({
   const applyNewAnalysis = React.useCallback(
     (nextState: BriefReadyState, notice: string | null) => {
       saveBriefReadyState(nextState);
-      saveDraftInputText(nextState.originalText);
+      saveDraftInputText("");
       saveBaselineScopeText(nextState.baselineScopeText);
       clientSnapshot = {
         state: nextState,
-        draftInputText: nextState.originalText,
+        draftInputText: "",
         baselineScopeText: nextState.baselineScopeText,
         analysisNotice: notice,
       };
