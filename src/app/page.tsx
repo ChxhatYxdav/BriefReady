@@ -5,13 +5,16 @@ import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowRight,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   FileText,
   GitCompareArrows,
+  Image as ImageIcon,
   Loader2,
   ShieldAlert,
   Sparkles,
+  Upload,
   X,
 } from "lucide-react";
 import { useBriefReady } from "@/components/BriefReadyProvider";
@@ -46,7 +49,25 @@ export default function RequestPage() {
     React.useState(false);
   const [confirmOverwriteOpen, setConfirmOverwriteOpen] = React.useState(false);
   const [showScopeCompare, setShowScopeCompare] = React.useState(false);
+  const [isDraggingFile, setIsDraggingFile] = React.useState(false);
+  const [isExtractingFile, setIsExtractingFile] = React.useState(false);
+  const [attachedFile, setAttachedFile] = React.useState<{
+    name: string;
+    kind: "pdf" | "docx" | "doc" | "image";
+    sizeBytes: number;
+    extractedChars: number | null;
+    previewUrl: string | null;
+  } | null>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (attachedFile?.previewUrl) {
+        URL.revokeObjectURL(attachedFile.previewUrl);
+      }
+    };
+  }, [attachedFile]);
 
   const charCount = draftInputText.length;
   const trimmedLength = draftInputText.trim().length;
@@ -179,7 +200,124 @@ export default function RequestPage() {
     setDraftInputText("");
     setErrorMessage(null);
     setShowManualFallbackOffer(false);
+    if (attachedFile?.previewUrl) {
+      URL.revokeObjectURL(attachedFile.previewUrl);
+    }
+    setAttachedFile(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
     textareaRef.current?.focus();
+  };
+
+  const handleRemoveAttachment = () => {
+    if (attachedFile?.previewUrl) {
+      URL.revokeObjectURL(attachedFile.previewUrl);
+    }
+    setAttachedFile(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  const processUploadedFile = async (file: File) => {
+    setErrorMessage(null);
+    setShowManualFallbackOffer(false);
+
+    if (file.size > 5 * 1024 * 1024) {
+      setErrorMessage("Uploaded file exceeds the 5 MB size limit.");
+      return;
+    }
+
+    const lower = file.name.toLowerCase();
+    const isImage =
+      file.type.startsWith("image/") ||
+      /\.(png|jpe?g|webp|gif)$/.test(lower);
+    const kindGuess: "pdf" | "docx" | "doc" | "image" = isImage
+      ? "image"
+      : lower.endsWith(".docx")
+        ? "docx"
+        : lower.endsWith(".doc")
+          ? "doc"
+          : "pdf";
+
+    if (attachedFile?.previewUrl) {
+      URL.revokeObjectURL(attachedFile.previewUrl);
+    }
+
+    const nextPreviewUrl = isImage ? URL.createObjectURL(file) : null;
+    setAttachedFile({
+      name: file.name,
+      kind: kindGuess,
+      sizeBytes: file.size,
+      extractedChars: null,
+      previewUrl: nextPreviewUrl,
+    });
+    setIsExtractingFile(true);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const response = await fetch("/api/extract-file", {
+        method: "POST",
+        body: formData,
+      });
+
+      const payload = (await response.json()) as {
+        error?: string;
+        text?: string;
+        fileKind?: "pdf" | "docx" | "doc" | "image";
+        charCount?: number;
+      };
+
+      if (!response.ok || typeof payload.text !== "string") {
+        setErrorMessage(
+          payload.error ?? "Could not extract text from the uploaded file.",
+        );
+        return;
+      }
+
+      const extracted = payload.text;
+      setAttachedFile((prev) =>
+        prev
+          ? {
+              ...prev,
+              kind: payload.fileKind ?? prev.kind,
+              extractedChars: payload.charCount ?? extracted.length,
+            }
+          : prev,
+      );
+
+      const currentTrimmed = draftInputText.trim();
+      const nextText = currentTrimmed
+        ? `${draftInputText.trimEnd()}\n\n${extracted}`
+        : extracted;
+      setDraftInputText(nextText);
+      textareaRef.current?.focus();
+    } catch {
+      setErrorMessage(
+        "Failed to upload or read the selected file. Please check your connection or paste the text directly.",
+      );
+    } finally {
+      setIsExtractingFile(false);
+    }
+  };
+
+  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      void processUploadedFile(file);
+    }
+  };
+
+  const handleFileDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDraggingFile(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) {
+      void processUploadedFile(file);
+    }
   };
 
   return (
@@ -243,6 +381,125 @@ export default function RequestPage() {
                 : "border-outline-variant/80 bg-surface-container-low/60 focus:border-primary focus:ring-primary/20",
             )}
           />
+
+          {/* File Attachment Dropzone (PDF, DOC/DOCX, or Image) */}
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDraggingFile(true);
+            }}
+            onDragLeave={() => setIsDraggingFile(false)}
+            onDrop={handleFileDrop}
+            className={cn(
+              "mt-4 rounded-xl border-2 border-dashed px-4 py-3.5 transition-colors",
+              isDraggingFile
+                ? "border-primary bg-primary-fixed/30"
+                : "border-outline-variant/70 bg-surface-container-low/40 hover:border-primary/60",
+            )}
+          >
+            <input
+              ref={fileInputRef}
+              id="client-file-upload"
+              type="file"
+              aria-label="Upload PDF, DOC, DOCX, or image"
+              accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/png,image/jpeg,image/webp,image/gif"
+              onChange={handleFileInputChange}
+              disabled={isExtractingFile}
+              className="sr-only"
+            />
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-fixed text-primary">
+                  {isExtractingFile ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Upload className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-on-surface">
+                    {isExtractingFile
+                      ? "Reading uploaded file…"
+                      : "Or upload a client PDF, DOC/DOCX, or Image"}
+                  </p>
+                  <p className="text-[11px] text-on-surface-variant">
+                    Drag &amp; drop or choose a file (PDF, DOC, DOCX, PNG, JPG,
+                    WEBP · max 5 MB). Extracted text is added above for review.
+                  </p>
+                </div>
+              </div>
+
+              <label
+                htmlFor="client-file-upload"
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-lg border border-outline-variant/80 bg-surface-container-lowest px-3 py-1.5 text-xs font-semibold text-primary shadow-xs transition-colors hover:border-primary hover:bg-primary-fixed/30 focus-within:ring-2 focus-within:ring-primary",
+                  isExtractingFile
+                    ? "pointer-events-none opacity-50"
+                    : "cursor-pointer",
+                )}
+              >
+                <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Choose file</span>
+              </label>
+            </div>
+
+            {attachedFile && (
+              <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-outline-variant/70 bg-surface-container-lowest px-3 py-2">
+                <div className="flex min-w-0 items-center gap-3">
+                  {attachedFile.previewUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={attachedFile.previewUrl}
+                      alt={`Preview of ${attachedFile.name}`}
+                      className="h-11 w-11 shrink-0 rounded-md border border-outline-variant/60 object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-surface-container-low text-primary">
+                      {attachedFile.kind === "image" ? (
+                        <ImageIcon className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <FileText className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </div>
+                  )}
+
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="truncate text-xs font-semibold text-on-surface">
+                        {attachedFile.name}
+                      </span>
+                      <span className="rounded-full bg-surface-container px-2 py-0.5 text-[10px] font-bold uppercase text-on-surface-variant">
+                        {attachedFile.kind}
+                      </span>
+                      <span className="text-[11px] text-on-surface-variant">
+                        {(attachedFile.sizeBytes / 1024).toFixed(1)} KB
+                      </span>
+                    </div>
+
+                    {attachedFile.extractedChars !== null && (
+                      <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-tertiary">
+                        <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                        <span>
+                          Extracted {attachedFile.extractedChars.toLocaleString()}{" "}
+                          characters into Client message
+                        </span>
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  aria-label="Remove uploaded file"
+                  onClick={handleRemoveAttachment}
+                  className="rounded-md p-1 text-on-surface-variant hover:bg-error-container/40 hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-outline-variant/50 bg-surface-container-low px-6 py-4 md:px-8">
@@ -433,7 +690,7 @@ export default function RequestPage() {
         <Button
           type="button"
           size="lg"
-          disabled={isSubmitting}
+          disabled={isSubmitting || isExtractingFile}
           onClick={handleAnalyseClick}
         >
           {isSubmitting ? (

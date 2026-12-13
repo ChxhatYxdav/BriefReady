@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { Document, Packer, Paragraph, TextRun } from "docx";
 import { runVerifiedAnalysisPipeline } from "../src/lib/analysis-pipeline";
 
 const SAMPLE_TEXT =
@@ -377,5 +378,74 @@ test.describe("BriefReady End-to-End Flow", () => {
     });
     expect(pdfBuffer.subarray(0, 5).toString("ascii")).toBe("%PDF-");
     expect(pdfBuffer.length).toBeGreaterThan(5000);
+  });
+
+  test("uploads DOCX and image attachments on Request page into Client message", async ({
+    page,
+  }) => {
+    const doc = new Document({
+      sections: [
+        {
+          children: [
+            new Paragraph({
+              children: [
+                new TextRun("Pages: Home, Pricing, Contact\nBudget: $5,000 fixed"),
+              ],
+            }),
+          ],
+        },
+      ],
+    });
+    const docxBuffer = await Packer.toBuffer(doc);
+
+    await page.goto("/");
+
+    // 1. Real DOCX extraction via POST /api/extract-file
+    const fileInput = page.getByLabel("Upload PDF, DOC, DOCX, or image");
+    await fileInput.setInputFiles({
+      name: "client-notes.docx",
+      mimeType:
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      buffer: docxBuffer,
+    });
+
+    await expect(page.getByText("client-notes.docx")).toBeVisible();
+    await expect(page.getByLabel("Client message")).toHaveValue(
+      /Pages: Home, Pricing, Contact/,
+    );
+
+    // 2. Image upload preview + mocked /api/extract-file transcription
+    await page.route("**/api/extract-file", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          fileName: "whatsapp-note.png",
+          fileKind: "image",
+          text: "Deadline: December 20",
+          charCount: 21,
+        }),
+      });
+    });
+
+    const tinyPng = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+      "base64",
+    );
+    await fileInput.setInputFiles({
+      name: "whatsapp-note.png",
+      mimeType: "image/png",
+      buffer: tinyPng,
+    });
+
+    await expect(
+      page.getByRole("img", { name: "Preview of whatsapp-note.png" }),
+    ).toBeVisible();
+    await expect(page.getByLabel("Client message")).toHaveValue(
+      /Deadline: December 20/,
+    );
+
+    await page.getByRole("button", { name: "Remove uploaded file" }).click();
+    await expect(page.getByText("whatsapp-note.png")).not.toBeVisible();
   });
 });
